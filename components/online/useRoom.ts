@@ -111,10 +111,11 @@ export function useRoom<G>(code: string): RoomApi<G> {
     let channel: RealtimeChannel | null = null;
 
     (async () => {
-      await ensureSession();
-      await sb.realtime.setAuth();
+      const { token } = await ensureSession();
+      await sb.realtime.setAuth(token);
       if (disposed) return;
-      channel = sb.channel(`room:${code}`, { config: { presence: { key: me } } });
+      // Kênh private: Supabase chỉ cho thành viên phòng vào (xem migration realtime_private).
+      channel = sb.channel(`room:${code}`, { config: { private: true, presence: { key: me } } });
       channelRef.current = channel;
       channel
         .on("postgres_changes", { event: "*", schema: "public", table: "rooms", filter: `id=eq.${roomId}` }, () => void load())

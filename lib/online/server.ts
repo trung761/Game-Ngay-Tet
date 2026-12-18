@@ -62,6 +62,19 @@ export async function requireUser(req: Request): Promise<string> {
   return data.user.id;
 }
 
+/** Đọc JSON từ request, chặn body quá lớn (chống làm nghẽn server). */
+export async function readJson(req: Request, maxBytes = 32 * 1024): Promise<unknown> {
+  const len = Number(req.headers.get("content-length") || 0);
+  if (len > maxBytes) throw new ActionError(413, "Dữ liệu gửi lên quá lớn");
+  const text = await req.text();
+  if (text.length > maxBytes) throw new ActionError(413, "Dữ liệu gửi lên quá lớn");
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw new ActionError(400, "Dữ liệu không hợp lệ");
+  }
+}
+
 async function rateLimit(userId: string, action: string, max: number, windowSeconds: number): Promise<void> {
   const { data, error } = await supabaseAdmin().rpc("hit_rate_limit", {
     p_user: userId,
@@ -137,8 +150,17 @@ export function snapshotOf(ctx: Ctx): RoomSnapshot {
 
 /** Trạng thái phòng cho người trong phòng; người ngoài chỉ thấy bản xem trước. */
 export async function getRoom(code: string, userId: string): Promise<{ member: true; room: RoomSnapshot } | { member: false; preview: RoomPreview }> {
-  const ctx = await loadCtx(code, userId);
+  let ctx: Ctx;
+  try {
+    ctx = await loadCtx(code, userId);
+  } catch (e) {
+    // Mã sai cũng tính lượt, để không dò được mã phòng nào đang tồn tại.
+    if (e instanceof ActionError && e.status === 404) await rateLimit(userId, "peek", 40, 600);
+    throw e;
+  }
   if (!ctx.me) {
+    // Chống dò mã phòng: người ngoài chỉ được xem thử có giới hạn.
+    await rateLimit(userId, "peek", 40, 600);
     return {
       member: false,
       preview: { code: ctx.room.code, mode: ctx.room.mode, playerCount: ctx.players.length, full: ctx.players.length >= MAX_ROOM_PLAYERS },
@@ -182,6 +204,8 @@ const actionSchema = z.object({
 /** Chạy một thao tác trong phòng. Ghi trong một giao dịch; tự thử lại nếu có người ghi xen vào. */
 export async function runAction(code: string, userId: string, body: unknown): Promise<{ version: number; reply?: unknown }> {
   const req = actionSchema.parse(body);
+  // Chống spam thao tác (bấm liên tục / script): dư sức cho người chơi thật.
+  await rateLimit(userId, "action", 120, 60);
   for (let attempt = 0; attempt < 4; attempt++) {
     const ctx = await loadCtx(code, userId);
     const out = decide(ctx, req.type, req.input ?? {});

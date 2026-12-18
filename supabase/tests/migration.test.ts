@@ -17,6 +17,14 @@ create function auth.uid() returns uuid language sql stable as
 grant usage on schema public, auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated;
 create publication supabase_realtime;
+create schema realtime;
+create table realtime.messages (id bigserial primary key, topic text not null, extension text not null, payload jsonb);
+create function realtime.topic() returns text language sql stable as
+  $$ select current_setting('realtime.topic', true) $$;
+grant usage on schema realtime to anon, authenticated;
+grant select, insert on realtime.messages to anon, authenticated;
+grant usage on sequence realtime.messages_id_seq to anon, authenticated;
+grant execute on function realtime.topic() to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 `;
 
@@ -156,6 +164,36 @@ describe("migration", () => {
     const hit = async () =>
       (await db.query<{ ok: boolean }>(`select public.hit_rate_limit('${U1}', 'create', 2, 600) as ok`)).rows[0].ok;
     expect([await hit(), await hit(), await hit()]).toEqual([true, true, false]);
+  });
+
+  it("kênh Realtime: chỉ thành viên phòng vào được, chỉ gửi presence", async () => {
+    const send = async (uid: string, topic: string, extension: string) => {
+      await db.exec(`set role authenticated;
+        select set_config('request.jwt.claim.sub', '${uid}', false), set_config('realtime.topic', '${topic}', false);`);
+      try {
+        await db.query(`insert into realtime.messages (topic, extension) values ($1, $2)`, [topic, extension]);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        await db.exec(`reset role;`);
+      }
+    };
+    expect(await send(U2, "room:TET27", "presence")).toBe(true); // thành viên
+    expect(await send(U3, "room:TET27", "presence")).toBe(false); // người ngoài
+    expect(await send(U2, "room:TET27", "broadcast")).toBe(false); // không cho broadcast tuỳ ý
+    expect(await send(U2, "room:XUAN9", "presence")).toBe(false); // phòng khác
+    await db.exec(`select set_config('realtime.topic', 'room:TET27', false)`);
+    const seen = async (uid: string) => {
+      await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${uid}', false);`);
+      try {
+        return (await db.query(`select * from realtime.messages`)).rows.length;
+      } finally {
+        await db.exec(`reset role;`);
+      }
+    };
+    expect(await seen(U1)).toBe(1);
+    expect(await seen(U3)).toBe(0);
   });
 
   it("dọn phòng quá hạn (xoá kèm mọi dữ liệu con)", async () => {

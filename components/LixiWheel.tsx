@@ -7,10 +7,37 @@ const SEGMENTS = 8;
 const SEG_ANGLE = 360 / SEGMENTS;
 const COLORS = ["#c81e1e", "#e0a100", "#b91c1c", "#f59e0b", "#dc2626", "#d97706", "#991b1b", "#eab308"];
 
+export type WheelSpin = {
+  /** Đổi key = một lượt quay mới. */
+  key: string | number;
+  /** Ô (0..7) mà vòng phải dừng đúng vào. */
+  slot: number;
+  /** Mốc bắt đầu theo giờ của máy này (Date.now). Mọi máy dùng cùng mốc nên dừng gần như cùng lúc. */
+  startAt: number;
+  duration: number;
+};
+
+/** Góc (độ) để kim ở đỉnh chỉ vào giữa ô `slot`, có lệch nhẹ cho tự nhiên. */
+function targetAngle(slot: number, key: string | number): number {
+  let h = 0;
+  for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const jitter = ((h % 1000) / 1000 - 0.5) * SEG_ANGLE * 0.6;
+  return (((360 - (slot + 0.5) * SEG_ANGLE + jitter) % 360) + 360) % 360;
+}
+
 /**
- * Vòng quay 8 bao lì xì. Mỗi lần `spinToken` tăng thì quay một lượt, chậm dần, kêu tạch tạch rồi dừng.
+ * Vòng quay 8 bao lì xì. Mỗi lượt `spin` mới thì quay chậm dần, kêu tạch tạch rồi dừng đúng ô `slot`.
+ * Máy vào muộn (đã quá thời gian quay) thì hiện thẳng vị trí dừng.
  */
-export function LixiWheel({ spinToken, sound, onDone }: { spinToken: number; sound: boolean; onDone: (segment: number) => void }) {
+export function LixiWheel({
+  spin,
+  sound,
+  onDone,
+}: {
+  spin: WheelSpin | null;
+  sound: boolean;
+  onDone?: (slot: number, late: boolean) => void;
+}) {
   const [angle, setAngle] = useState(0);
   const angleRef = useRef(0);
   const doneRef = useRef(onDone);
@@ -20,17 +47,26 @@ export function LixiWheel({ spinToken, sound, onDone }: { spinToken: number; sou
     soundRef.current = sound;
   });
 
+  const key = spin?.key;
   useEffect(() => {
-    if (spinToken === 0) return;
+    if (!spin) return;
     const start = angleRef.current;
-    const total = 360 * (5 + Math.floor(Math.random() * 2)) + Math.random() * 360;
-    const duration = 4200 + Math.random() * 1200;
-    const t0 = performance.now();
+    const target = targetAngle(spin.slot, spin.key);
+    const delta = (((target - (start % 360)) % 360) + 360) % 360;
+    const total = 360 * 5 + delta;
+    const end = start + total;
+
+    if (Date.now() >= spin.startAt + spin.duration) {
+      angleRef.current = end;
+      setAngle(end);
+      doneRef.current?.(spin.slot, true);
+      return;
+    }
+
     let lastSeg = Math.floor(start / SEG_ANGLE);
     let raf = 0;
-
-    const frame = (now: number) => {
-      const t = Math.min(1, (now - t0) / duration);
+    const frame = () => {
+      const t = Math.min(1, Math.max(0, (Date.now() - spin.startAt) / spin.duration));
       const eased = 1 - Math.pow(1 - t, 4); // chậm dần
       const a = start + total * eased;
       angleRef.current = a;
@@ -43,15 +79,13 @@ export function LixiWheel({ spinToken, sound, onDone }: { spinToken: number; sou
       if (t < 1) raf = requestAnimationFrame(frame);
       else {
         vibrate(30);
-        // Đoạn đang nằm dưới kim (kim ở đỉnh vòng quay).
-        const normalized = ((a % 360) + 360) % 360;
-        const segment = Math.floor(((360 - normalized) % 360) / SEG_ANGLE);
-        doneRef.current(segment);
+        doneRef.current?.(spin.slot, false);
       }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [spinToken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   const r = 140;
   const c = 150;

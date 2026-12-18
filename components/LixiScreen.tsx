@@ -2,13 +2,24 @@
 
 import { useState } from "react";
 import type { AppState, LixiState } from "@/lib/types";
-import { CARD_BY_ID, TREASURE_KINDS, TREASURE_META, TYPE_META, drawCard, nextTurn, treasuresOf, type LixiCard } from "@/lib/lixi";
+import {
+  CARD_BY_ID,
+  TREASURE_KINDS,
+  TREASURE_META,
+  TYPE_META,
+  drawSpin,
+  nextTurn,
+  resolveCard,
+  treasuresOf,
+  type LixiCard,
+  type ResolveChoice,
+} from "@/lib/lixi";
 import { initialLixi } from "@/lib/storage";
 import { formatDateTime } from "@/lib/session";
 import { newId } from "@/lib/id";
 import { unlockAudio } from "@/lib/sound";
-import { LixiWheel } from "./LixiWheel";
-import { LixiReveal, type RevealResult } from "./LixiReveal";
+import { LixiWheel, type WheelSpin } from "./LixiWheel";
+import { LixiReveal, type Votes } from "./LixiReveal";
 import { Modal } from "./Modal";
 import { ColorDot } from "./PlayerChip";
 
@@ -22,9 +33,12 @@ export function LixiScreen({
   onGoSetup: () => void;
 }) {
   const { players, lixi } = state;
-  const [spinToken, setSpinToken] = useState(0);
+  const [spin, setSpin] = useState<(WheelSpin & { card: LixiCard }) | null>(null);
   const [spinning, setSpinning] = useState(false);
   const [card, setCard] = useState<LixiCard | null>(null);
+  const [opened, setOpened] = useState(false);
+  const [timerStartAt, setTimerStartAt] = useState<number | null>(null);
+  const [votes, setVotes] = useState<Votes>({ up: 0, down: 0, mine: null });
   const [resetOpen, setResetOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
 
@@ -45,23 +59,29 @@ export function LixiScreen({
   const turn = lixi.turn % players.length;
   const current = players[turn];
 
-  function spin() {
+  function startSpin() {
     if (spinning || card) return;
     if (lixi.sound) unlockAudio();
+    const { card: drawn, slot } = drawSpin();
     setSpinning(true);
-    setSpinToken((t) => t + 1);
+    setSpin({ key: Date.now(), slot, startAt: Date.now(), duration: 4200 + Math.random() * 1200, card: drawn });
   }
 
   function onWheelDone() {
     window.setTimeout(() => {
       setSpinning(false);
-      setCard(drawCard());
+      setOpened(false);
+      setTimerStartAt(null);
+      setVotes({ up: 0, down: 0, mine: null });
+      setCard(spin?.card ?? null);
     }, 350);
   }
 
-  function onFinish(r: RevealResult) {
+  function onResolve(choice: ResolveChoice) {
     if (!card) return;
     const drawn = card;
+    const names = Object.fromEntries(players.map((p) => [p.id, p.name]));
+    const r = resolveCard(drawn, current.id, lixi.treasures, choice, names);
     setLixi((l) => {
       const direction = r.reverse ? ((l.direction * -1) as 1 | -1) : l.direction;
       return {
@@ -92,9 +112,9 @@ export function LixiScreen({
       </section>
 
       <section className="rounded-2xl bg-white p-4 shadow-sm">
-        <LixiWheel spinToken={spinToken} sound={lixi.sound} onDone={onWheelDone} />
+        <LixiWheel spin={spin} sound={lixi.sound} onDone={onWheelDone} />
         <button
-          onClick={spin}
+          onClick={startSpin}
           disabled={spinning}
           className="mt-4 h-16 w-full rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 text-xl font-black text-red-800 shadow-md active:scale-[0.98] disabled:opacity-60"
         >
@@ -193,14 +213,22 @@ export function LixiScreen({
 
       {card && (
         <LixiReveal
-          key={spinToken}
+          key={String(spin?.key)}
           card={card}
+          opened={opened}
           player={current}
           players={players}
           treasures={lixi.treasures}
           voting={lixi.voting}
           sound={lixi.sound}
-          onFinish={onFinish}
+          canAct
+          onTear={() => setOpened(true)}
+          onResolve={onResolve}
+          timerStartAt={timerStartAt}
+          onStartTimer={() => setTimerStartAt(Date.now())}
+          votes={votes}
+          onVote={(v) => setVotes((x) => (v === 1 ? { ...x, up: x.up + 1 } : { ...x, down: x.down + 1 }))}
+          oneVotePerPerson={false}
         />
       )}
 

@@ -45,10 +45,13 @@ export function pickFortune(pool: Fortune[], rng: () => number = Math.random, av
   return list[Math.floor(rng() * list.length)];
 }
 
-/** Xin lại: có xác suất ra quẻ "Trời đã cho mà còn chê", nếu không thì ra một quẻ khác quẻ cũ. */
-export function rerollFortune(pool: Fortune[], currentId: string, rng: () => number = Math.random): Fortune {
+/**
+ * Xin lại: có xác suất ra quẻ "Trời đã cho mà còn chê", nếu không thì ra một quẻ khác.
+ * `avoid` là quẻ hiện tại (một máy) hoặc mọi quẻ đã ra trong phòng (online).
+ */
+export function rerollFortune(pool: Fortune[], avoid: string | string[], rng: () => number = Math.random): Fortune {
   if (rng() < TROI_CHO_CHANCE) return TROI_CHO;
-  return pickFortune(pool, rng, [currentId]);
+  return pickFortune(pool, rng, Array.isArray(avoid) ? avoid : [avoid]);
 }
 
 /** Đoạn chữ để đọc to quẻ. */

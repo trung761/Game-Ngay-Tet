@@ -143,3 +143,164 @@ export function nextTurn(turn: number, direction: 1 | -1, playerCount: number): 
   if (playerCount <= 0) return 0;
   return (((turn + direction) % playerCount) + playerCount) % playerCount;
 }
+
+// ---------------------------------------------------------------------
+// Xử lý kết quả một thẻ: dùng chung cho chế độ một máy và server online.
+// ---------------------------------------------------------------------
+
+/** Lựa chọn của người quay sau khi lật thẻ. */
+export type ResolveChoice = {
+  /** Bị phạt: "kimBai" | "chuyenHoa". Được thưởng: "nhanDoi". */
+  useTreasure?: TreasureKind | null;
+  /** Người nhận Chuyển hoạ, hoặc người bị Đổi vận / Cướp lộc. */
+  target?: string | null;
+  /** Thử thách: đạt hay không. */
+  challenge?: "pass" | "fail" | null;
+};
+
+/** Thay đổi bảo vật, để server ghi vào wheel_items (và hoàn tác được). */
+export type TreasureOp =
+  | { op: "add"; playerId: string; kind: TreasureKind }
+  | { op: "use"; playerId: string; kind: TreasureKind }
+  | { op: "move"; from: string; to: string; kind: TreasureKind }
+  | { op: "swap"; a: string; b: string };
+
+export type Resolution = {
+  treasures: Record<string, Treasures>;
+  ops: TreasureOp[];
+  note: string;
+  extraTurn: boolean;
+  reverse: boolean;
+};
+
+export class ChoiceError extends Error {}
+
+/** Thẻ này có phải là bị phạt không (thẻ phạt, hoặc thử thách không đạt). */
+export function isPenalty(card: LixiCard, choice: ResolveChoice): boolean {
+  return card.type === "phat" || (card.type === "thuThach" && choice.challenge === "fail");
+}
+
+/**
+ * Áp dụng một thẻ cho người quay. Ném ChoiceError nếu lựa chọn không hợp lệ
+ * (không có bảo vật, chọn sai người...). rng chỉ dùng cho Cướp lộc.
+ */
+export function resolveCard(
+  card: LixiCard,
+  playerId: string,
+  treasures: Record<string, Treasures>,
+  choice: ResolveChoice,
+  names: Record<string, string>,
+  rng: () => number = Math.random,
+): Resolution {
+  const name = (id: string) => names[id] ?? "?";
+  const mine = treasuresOf(treasures, playerId);
+  const others = Object.keys(names).filter((id) => id !== playerId);
+  const base: Resolution = { treasures, ops: [], note: "", extraTurn: false, reverse: false };
+  const needTarget = (filter?: (id: string) => boolean) => {
+    const t = choice.target;
+    if (!t || !others.includes(t) || (filter && !filter(t))) throw new ChoiceError("Chọn người không hợp lệ");
+    return t;
+  };
+
+  if (card.type === "thuThach" && choice.challenge !== "pass" && choice.challenge !== "fail") {
+    throw new ChoiceError("Chưa chấm thử thách");
+  }
+
+  if (isPenalty(card, choice)) {
+    const prefix = card.type === "thuThach" ? "Thử thách không đạt: " : "";
+    if (choice.useTreasure === "kimBai") {
+      if (mine.kimBai <= 0) throw new ChoiceError("Không có Kim bài");
+      return {
+        ...base,
+        treasures: spendTreasure(treasures, playerId, "kimBai"),
+        ops: [{ op: "use", playerId, kind: "kimBai" }],
+        note: `${prefix}Dùng Kim bài miễn phạt`,
+      };
+    }
+    if (choice.useTreasure === "chuyenHoa") {
+      if (mine.chuyenHoa <= 0) throw new ChoiceError("Không có Chuyển hoạ");
+      const t = needTarget();
+      return {
+        ...base,
+        treasures: spendTreasure(treasures, playerId, "chuyenHoa"),
+        ops: [{ op: "use", playerId, kind: "chuyenHoa" }],
+        note: `${prefix}Chuyển hoạ sang ${name(t)}`,
+      };
+    }
+    if (choice.useTreasure) throw new ChoiceError("Bảo vật này không dùng khi bị phạt");
+    return { ...base, note: `${prefix}Chịu phạt` };
+  }
+
+  if (card.type === "thuThach") return { ...base, note: "Thử thách: đạt" };
+
+  if (card.type === "thuong") {
+    if (choice.useTreasure === "nhanDoi") {
+      if (mine.nhanDoi <= 0) throw new ChoiceError("Không có Bùa nhân đôi");
+      return {
+        ...base,
+        treasures: spendTreasure(treasures, playerId, "nhanDoi"),
+        ops: [{ op: "use", playerId, kind: "nhanDoi" }],
+        note: "Thưởng ×2 (Bùa nhân đôi)",
+      };
+    }
+    if (choice.useTreasure) throw new ChoiceError("Bảo vật này không dùng khi được thưởng");
+    return { ...base, note: "Nhận thưởng" };
+  }
+
+  // Thẻ đặc biệt
+  switch (card.effect) {
+    case "treasure": {
+      const kind = card.treasure as TreasureKind;
+      return {
+        ...base,
+        treasures: addTreasure(treasures, playerId, kind),
+        ops: [{ op: "add", playerId, kind }],
+        note: `Nhận ${TREASURE_META[kind].name}`,
+      };
+    }
+    case "allTreasures": {
+      let t = treasures;
+      for (const k of TREASURE_KINDS) t = addTreasure(t, playerId, k);
+      return { ...base, treasures: t, ops: TREASURE_KINDS.map((kind) => ({ op: "add", playerId, kind })), note: "Nhận cả ba bảo vật" };
+    }
+    case "swapTreasures": {
+      if (!choice.target) return { ...base, note: "Không đổi vận" };
+      const t = needTarget();
+      return {
+        ...base,
+        treasures: swapTreasures(treasures, playerId, t),
+        ops: [{ op: "swap", a: playerId, b: t }],
+        note: `Đổi vận với ${name(t)}`,
+      };
+    }
+    case "stealTreasure": {
+      const victims = others.filter((id) => countTreasures(treasuresOf(treasures, id)) > 0);
+      if (victims.length === 0) return { ...base, note: "Cướp lộc: không ai có bảo vật" };
+      const t = needTarget((id) => victims.includes(id));
+      const r = stealTreasure(treasures, t, playerId, rng);
+      if (!r.kind) return { ...base, note: "Cướp lộc hụt" };
+      return {
+        ...base,
+        treasures: r.treasures,
+        ops: [{ op: "move", from: t, to: playerId, kind: r.kind }],
+        note: `Cướp ${TREASURE_META[r.kind].name} của ${name(t)}`,
+      };
+    }
+    case "extraTurn":
+      return { ...base, note: "Quay thêm lượt", extraTurn: true };
+    case "reverse":
+      return { ...base, note: "Đảo chiều lượt chơi", reverse: true };
+    default:
+      return base;
+  }
+}
+
+/** Bốc thẻ và ô dừng của vòng quay. */
+export function drawSpin(rng: () => number = Math.random): { card: LixiCard; slot: number } {
+  const card = drawCard(LIXI_CARDS, rng);
+  return { card, slot: Math.floor(rng() * 8) };
+}
+
+/** card_id lưu trong wheel_items cho từng loại bảo vật. */
+export const TREASURE_CARD_ID: Record<TreasureKind, string> = { kimBai: "s1", nhanDoi: "s2", chuyenHoa: "s3" };
+export const CARD_TREASURE: Record<string, TreasureKind> = { s1: "kimBai", s2: "nhanDoi", s3: "chuyenHoa" };

@@ -10,11 +10,13 @@ import { HistoryScreen } from "./HistoryScreen";
 import { GuideScreen } from "./GuideScreen";
 import { LixiScreen } from "./LixiScreen";
 import { FortuneScreen } from "./FortuneScreen";
+import { HomeScreen, useAutoReturn } from "./HomeScreen";
 
-type Tab = "play" | "setup" | "history" | "lixi" | "fortune" | "guide";
-type Main = "score" | "lixi" | "fortune" | "guide";
+type Tab = "home" | "play" | "setup" | "history" | "lixi" | "fortune" | "guide";
+type Main = "home" | "score" | "lixi" | "fortune" | "guide";
 
 const MAIN_TABS: { id: Main; label: string; icon: string }[] = [
+  { id: "home", label: "Trang chủ", icon: "🏠" },
   { id: "score", label: "Tính điểm", icon: "🎲" },
   { id: "lixi", label: "Lì xì", icon: "🧧" },
   { id: "fortune", label: "Xin quẻ", icon: "🎋" },
@@ -31,16 +33,15 @@ const mainOf = (t: Tab): Main => (t === "play" || t === "setup" || t === "histor
 
 export default function App() {
   const [state, setState] = useState<AppState | null>(null);
-  const [tab, setTab] = useState<Tab>("play");
+  const [tab, setTab] = useState<Tab>("home");
   const [setupKey, setSetupKey] = useState(0);
   const [lastScoreTab, setLastScoreTab] = useState<Tab>("play");
 
   useEffect(() => {
     const s = loadState();
     setState(s);
-    // Lần đầu mở app (chưa có người chơi) thì cho xem hướng dẫn trước.
-    if (s.players.length < 2) setTab(s.history.length === 0 ? "guide" : "setup");
   }, []);
+  useAutoReturn();
 
   useEffect(() => {
     if (state) saveState(state);
@@ -71,6 +72,7 @@ export default function App() {
           {tab === "lixi" && <span className="text-red-700">🧧 Vòng Quay Lì Xì</span>}
           {tab === "fortune" && <span className="text-red-700">🎋 Bốc Thăm Đầu Năm</span>}
           {tab === "guide" && "Hướng dẫn sử dụng"}
+          {tab === "home" && <span className="text-red-700">🧧 Góc Tết</span>}
         </h1>
         {mainOf(tab) === "score" && (
           <div className="mt-2 grid grid-cols-3 rounded-xl bg-slate-200/70 p-0.5">
@@ -128,16 +130,23 @@ export default function App() {
         )}
         {tab === "lixi" && <LixiScreen state={state} update={update} onGoSetup={() => goTab("setup")} />}
         {tab === "fortune" && <FortuneScreen state={state} update={update} />}
+        {tab === "home" && (
+          <HomeScreen
+            state={state}
+            onLocal={(t) => goTab(t === "play" && state.players.length < 2 ? "setup" : t)}
+            onGuide={() => goTab("guide")}
+          />
+        )}
         {tab === "guide" && <GuideScreen onGoSetup={() => goTab("setup")} onGoPlay={() => goTab("play")} />}
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur">
-        <div className="mx-auto grid max-w-md grid-cols-4">
+        <div className="mx-auto grid max-w-md grid-cols-5">
           {MAIN_TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => goTab(t.id === "score" ? lastScoreTab : t.id)}
-              className={`flex h-16 flex-col items-center justify-center gap-0.5 text-sm font-semibold ${
+              className={`flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
                 mainOf(tab) === t.id ? "text-blue-600" : "text-slate-500"
               }`}
               aria-current={mainOf(tab) === t.id ? "page" : undefined}

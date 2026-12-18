@@ -11,7 +11,7 @@ import { Modal } from "./Modal";
 
 const ME: Player = { id: "me", name: "Bạn", color: "#dc2626" };
 
-type Stage = "idle" | "shaking" | "stick" | "paper";
+export type Stage = "idle" | "shaking" | "stick" | "paper";
 
 export function FortuneScreen({ state, update }: { state: AppState; update: (fn: (s: AppState) => AppState) => void }) {
   const { fortune } = state;
@@ -23,8 +23,6 @@ export function FortuneScreen({ state, update }: { state: AppState; update: (fn:
   const [image, setImage] = useState<{ url: string; blob: Blob; name: string } | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
-  const [motionOn, setMotionOn] = useState(false);
-  const [motionMsg, setMotionMsg] = useState<string | null>(null);
   const stageRef = useRef(stage);
   stageRef.current = stage;
 
@@ -71,56 +69,11 @@ export function FortuneScreen({ state, update }: { state: AppState; update: (fn:
     window.setTimeout(() => setStage("paper"), 1300);
   }
 
-  // Lắc điện thoại thật
-  useEffect(() => {
-    if (!motionOn) return;
-    let last: { x: number; y: number; z: number } | null = null;
-    let energy = 0;
-    let lastT = Date.now();
-    const onMotion = (e: DeviceMotionEvent) => {
-      const a = e.accelerationIncludingGravity;
-      if (!a || a.x == null || a.y == null || a.z == null) return;
-      const now = Date.now();
-      energy = Math.max(0, energy - (now - lastT) * 0.02);
-      lastT = now;
-      if (last) {
-        const delta = Math.abs(a.x - last.x) + Math.abs(a.y - last.y) + Math.abs(a.z - last.z);
-        if (delta > 12) energy += delta;
-      }
-      last = { x: a.x, y: a.y, z: a.z };
-      if (energy > 60 && stageRef.current === "idle") {
-        energy = 0;
-        startShakeRef.current(false);
-      }
-    };
-    window.addEventListener("devicemotion", onMotion);
-    return () => window.removeEventListener("devicemotion", onMotion);
-  }, [motionOn]);
   const startShakeRef = useRef(startShake);
   startShakeRef.current = startShake;
-
-  async function enableMotion() {
-    const DM = (typeof window !== "undefined" ? window.DeviceMotionEvent : undefined) as
-      | (typeof DeviceMotionEvent & { requestPermission?: () => Promise<"granted" | "denied"> })
-      | undefined;
-    if (!DM) {
-      setMotionMsg("Máy này không có cảm biến lắc. Bấm nút để lắc nhé.");
-      return;
-    }
-    try {
-      if (typeof DM.requestPermission === "function") {
-        const r = await DM.requestPermission();
-        if (r !== "granted") {
-          setMotionMsg("Chưa được cho phép dùng cảm biến. Bấm nút để lắc nhé.");
-          return;
-        }
-      }
-      setMotionOn(true);
-      setMotionMsg("Đã bật! Cầm chắc điện thoại rồi lắc mạnh vài cái.");
-    } catch {
-      setMotionMsg("Không bật được cảm biến. Bấm nút để lắc nhé.");
-    }
-  }
+  const { motionOn, motionMsg, enableMotion } = useShakeSensor(() => {
+    if (stageRef.current === "idle") startShakeRef.current(false);
+  });
 
   async function makeStory() {
     if (!current) return;
@@ -320,13 +273,13 @@ export function FortuneScreen({ state, update }: { state: AppState; update: (fn:
   );
 }
 
-function slug(s: string) {
+export function slug(s: string) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
 }
 
 // ---------------- Ống xăm ----------------
 
-function Tube({ stage, stickNo }: { stage: Stage; stickNo: string }) {
+export function Tube({ stage, stickNo }: { stage: Stage; stickNo: string }) {
   return (
     <div className="relative h-[230px] w-[150px]">
       {/* que xăm văng ra */}
@@ -359,9 +312,9 @@ function Tube({ stage, stickNo }: { stage: Stage; stickNo: string }) {
 
 // ---------------- Tờ quẻ ----------------
 
-const starStr = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
+export const starStr = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
-function FortunePaper({ fortune: f, name }: { fortune: Fortune; name: string }) {
+export function FortunePaper({ fortune: f, name }: { fortune: Fortune; name: string }) {
   const special = f.id === TROI_CHO.id;
   return (
     <section className="anim-unroll relative overflow-hidden rounded-2xl border-[6px] border-red-700 bg-[#fef3c7] shadow-xl">
@@ -416,7 +369,7 @@ function FortunePaper({ fortune: f, name }: { fortune: Fortune; name: string }) 
   );
 }
 
-function FortuneActions({
+export function FortuneActions({
   fortune,
   name,
   canReroll,
@@ -522,7 +475,7 @@ function FortuneActions({
 
 // ---------------- Ảnh ----------------
 
-function ImageModal({ image, onClose }: { image: { url: string; blob: Blob; name: string }; onClose: () => void }) {
+export function ImageModal({ image, onClose }: { image: { url: string; blob: Blob; name: string }; onClose: () => void }) {
   const file = typeof File !== "undefined" ? new File([image.blob], image.name, { type: "image/png" }) : null;
   const canShareFile =
     !!file && typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
@@ -731,4 +684,66 @@ function CustomFortunes({ customs, onChange }: { customs: Fortune[]; onChange: (
       ))}
     </div>
   );
+}
+
+// ---------------- Lắc điện thoại thật ----------------
+
+/** Bật cảm biến lắc (iPhone cần xin quyền trong lúc bấm nút). Gọi onShake khi lắc đủ mạnh. */
+export function useShakeSensor(onShake: () => void) {
+  const [motionOn, setMotionOn] = useState(false);
+  const [motionMsg, setMotionMsg] = useState<string | null>(null);
+  const cb = useRef(onShake);
+  useEffect(() => {
+    cb.current = onShake;
+  });
+
+  useEffect(() => {
+    if (!motionOn) return;
+    let last: { x: number; y: number; z: number } | null = null;
+    let energy = 0;
+    let lastT = Date.now();
+    const onMotion = (e: DeviceMotionEvent) => {
+      const a = e.accelerationIncludingGravity;
+      if (!a || a.x == null || a.y == null || a.z == null) return;
+      const now = Date.now();
+      energy = Math.max(0, energy - (now - lastT) * 0.02);
+      lastT = now;
+      if (last) {
+        const delta = Math.abs(a.x - last.x) + Math.abs(a.y - last.y) + Math.abs(a.z - last.z);
+        if (delta > 12) energy += delta;
+      }
+      last = { x: a.x, y: a.y, z: a.z };
+      if (energy > 60) {
+        energy = 0;
+        cb.current();
+      }
+    };
+    window.addEventListener("devicemotion", onMotion);
+    return () => window.removeEventListener("devicemotion", onMotion);
+  }, [motionOn]);
+
+  async function enableMotion() {
+    const DM = (typeof window !== "undefined" ? window.DeviceMotionEvent : undefined) as
+      | (typeof DeviceMotionEvent & { requestPermission?: () => Promise<"granted" | "denied"> })
+      | undefined;
+    if (!DM) {
+      setMotionMsg("Máy này không có cảm biến lắc. Bấm nút để lắc nhé.");
+      return;
+    }
+    try {
+      if (typeof DM.requestPermission === "function") {
+        const r = await DM.requestPermission();
+        if (r !== "granted") {
+          setMotionMsg("Chưa được cho phép dùng cảm biến. Bấm nút để lắc nhé.");
+          return;
+        }
+      }
+      setMotionOn(true);
+      setMotionMsg("Đã bật! Cầm chắc điện thoại rồi lắc mạnh vài cái.");
+    } catch {
+      setMotionMsg("Không bật được cảm biến. Bấm nút để lắc nhé.");
+    }
+  }
+
+  return { motionOn, motionMsg, enableMotion };
 }

@@ -83,3 +83,46 @@ describe("nextTurn", () => {
     expect(nextTurn(0, 1, 0)).toBe(0);
   });
 });
+
+import { resolveCard, ChoiceError, CARD_BY_ID as BY_ID } from "./lixi";
+
+describe("resolveCard", () => {
+  const names = { a: "An", b: "Bình", c: "Chi" };
+  const card = (id: string) => BY_ID.get(id)!;
+
+  it("thẻ phạt: dùng Kim bài thì mất Kim bài", () => {
+    const t = addTreasure({}, "a", "kimBai");
+    const r = resolveCard(card("p2"), "a", t, { useTreasure: "kimBai" }, names);
+    expect(treasuresOf(r.treasures, "a").kimBai).toBe(0);
+    expect(r.ops).toEqual([{ op: "use", playerId: "a", kind: "kimBai" }]);
+  });
+  it("không có bảo vật mà đòi dùng thì bị chặn", () => {
+    expect(() => resolveCard(card("p2"), "a", {}, { useTreasure: "kimBai" }, names)).toThrow(ChoiceError);
+  });
+  it("Chuyển hoạ phải chọn người khác mình", () => {
+    const t = addTreasure({}, "a", "chuyenHoa");
+    expect(() => resolveCard(card("p2"), "a", t, { useTreasure: "chuyenHoa", target: "a" }, names)).toThrow(ChoiceError);
+    expect(resolveCard(card("p2"), "a", t, { useTreasure: "chuyenHoa", target: "b" }, names).note).toContain("Bình");
+  });
+  it("Bùa nhân đôi chỉ dùng khi được thưởng", () => {
+    const t = addTreasure({}, "a", "nhanDoi");
+    expect(() => resolveCard(card("p2"), "a", t, { useTreasure: "nhanDoi" }, names)).toThrow(ChoiceError);
+    expect(resolveCard(card("t3"), "a", t, { useTreasure: "nhanDoi" }, names).note).toContain("×2");
+  });
+  it("thử thách phải chấm; không đạt thì tính là bị phạt", () => {
+    expect(() => resolveCard(card("c1"), "a", {}, {}, names)).toThrow(ChoiceError);
+    expect(resolveCard(card("c1"), "a", {}, { challenge: "pass" }, names).note).toBe("Thử thách: đạt");
+    const t = addTreasure({}, "a", "kimBai");
+    expect(resolveCard(card("c1"), "a", t, { challenge: "fail", useTreasure: "kimBai" }, names).note).toContain("Kim bài");
+  });
+  it("thẻ đặc biệt: nhận bảo vật, cướp lộc, quay thêm, đảo chiều", () => {
+    expect(resolveCard(card("s1"), "a", {}, {}, names).ops).toEqual([{ op: "add", playerId: "a", kind: "kimBai" }]);
+    expect(resolveCard(card("s8"), "a", {}, {}, names).ops).toHaveLength(3);
+    const t = addTreasure({}, "b", "nhanDoi");
+    expect(() => resolveCard(card("s5"), "a", t, { target: "c" }, names)).toThrow(ChoiceError);
+    const steal = resolveCard(card("s5"), "a", t, { target: "b" }, names, () => 0);
+    expect(steal.ops).toEqual([{ op: "move", from: "b", to: "a", kind: "nhanDoi" }]);
+    expect(resolveCard(card("s6"), "a", {}, {}, names).extraTurn).toBe(true);
+    expect(resolveCard(card("s7"), "a", {}, {}, names).reverse).toBe(true);
+  });
+});

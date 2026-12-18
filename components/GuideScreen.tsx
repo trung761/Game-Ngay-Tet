@@ -236,7 +236,39 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
         </ul>
       </Section>
 
-      <Section title="9. Mẹo dùng trên điện thoại">
+      <Section title="9. 🌐 Chơi online (mỗi người một điện thoại)">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Ở <b>Trang chủ</b>, mỗi trò có 2 nút: <b>Chơi một máy</b> (như cũ, lưu trên máy) và <b>Chơi online</b> (vào chung một phòng).
+          </li>
+          <li>
+            Người tạo phòng là <b>chủ phòng</b>. Bấm <b>Mời</b> để gửi mã 5 ký tự, link hoặc mã QR. Người khác bấm <b>Vào phòng bằng mã</b>{" "}
+            hoặc mở link, nhập tên là vào (tối đa 10 người, tên tối đa 20 ký tự).
+          </li>
+          <li>
+            <b>Tính điểm</b>: mặc định chỉ chủ phòng nhập và sửa ván; chủ phòng bật được “Ai cũng được nhập” trong <b>Sửa luật phòng</b>.
+            Bảng tổng của mọi máy cập nhật ngay. Hai người cùng sửa một ván thì người lưu sau được báo để tải lại ván.
+          </li>
+          <li>
+            <b>Lì xì</b>: tới lượt ai thì chỉ máy người đó có nút QUAY, máy khác xem vòng quay chạy cùng lúc. Người quay tự xé bao và chọn;
+            thử thách “cả nhóm chấm” thì mỗi người bấm 👍 / 👎 trên máy mình. Chủ phòng có nút hoàn tác lượt vừa rồi và bỏ qua lượt người
+            đang offline.
+          </li>
+          <li>
+            <b>Xin quẻ</b>: ai nấy tự lắc trên máy mình; quẻ không trùng trong phòng và hiện ngay trong “Quẻ cả nhóm” của mọi người.
+          </li>
+          <li>
+            Thẻ lì xì, quẻ và lượt chơi do máy chủ bốc, nên không ai “chỉnh” được kết quả. Bao lì xì chỉ lộ nội dung khi đã xé.
+          </li>
+          <li>
+            Chấm xanh cạnh tên = đang online. Rớt mạng thì app hiện <b>Đang kết nối lại…</b> rồi tự đồng bộ. Mở lại trang là tự quay về
+            phòng đang chơi. Chủ phòng mất kết nối quá 60 giây thì người kế tiếp thấy nút <b>Nhận làm chủ phòng</b>.
+          </li>
+          <li>Phòng tự xoá sau 2 ngày không ai chơi. Muốn giữ kết quả tính điểm thì bấm <b>Lưu vào máy này</b>.</li>
+        </ul>
+      </Section>
+
+      <Section title="10. Mẹo dùng trên điện thoại">
         <ul className="list-disc space-y-1 pl-5">
           <li>
             <b>iPhone (Safari)</b>: bấm nút Chia sẻ → <b>Thêm vào MH chính</b>.
@@ -245,7 +277,7 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
             <b>Android (Chrome)</b>: bấm menu ⋮ → <b>Thêm vào màn hình chính</b>.
           </li>
           <li>Mở app từ biểu tượng ngoài màn hình chính để dùng toàn màn hình như app thật.</li>
-          <li>Một người giữ điện thoại ghi điểm cho cả bàn để dữ liệu không bị lệch.</li>
+          <li>Chơi một máy: một người giữ điện thoại ghi điểm cho cả bàn. Muốn mỗi người xem trên máy mình thì dùng Chơi online.</li>
         </ul>
       </Section>
     </div>

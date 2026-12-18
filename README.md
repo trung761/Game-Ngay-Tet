@@ -6,9 +6,14 @@ Web app cho nhóm bạn chơi ngày Tết, dùng chủ yếu trên điện tho�
 - **🧧 Vòng Quay Lì Xì**: quay, xé bao lì xì, rút thẻ thưởng / phạt / thử thách / đặc biệt, giữ bảo vật.
 - **🎋 Bốc Thăm Đầu Năm**: lắc ống xăm xin quẻ đầu năm, đọc to, tạo ảnh story và ảnh ghép cả nhóm.
 
-- Next.js (App Router) + TypeScript + Tailwind CSS
-- Dữ liệu lưu trong `localStorage` của trình duyệt, không cần đăng nhập, không cần backend
-- Giao diện tiếng Việt, mobile-first, nút to, dùng một tay
+Mỗi phần chơi được theo hai cách:
+
+- **Chơi một máy**: như cũ, dữ liệu trong `localStorage`, không cần mạng hay tài khoản.
+- **Chơi online**: mỗi người một điện thoại, vào chung một phòng (Supabase). Thiếu biến môi trường Supabase thì nút online
+  hiện “Chưa cài đặt chế độ online”, phần một máy vẫn chạy bình thường.
+
+Công nghệ: Next.js (App Router) + TypeScript + Tailwind CSS; online dùng Supabase (Postgres, Realtime, Presence, đăng nhập
+ẩn danh), `@supabase/supabase-js`, `@supabase/ssr`, `zod`. Giao diện tiếng Việt, mobile-first, nút to, dùng một tay.
 
 ## Tính năng
 
@@ -62,6 +67,15 @@ lib/sound.ts         hiệu ứng âm thanh tự tổng hợp
 lib/storage.ts       đọc/ghi localStorage, có trường version và bước migrate
 lib/session.ts       lưu lịch sử, tạo đoạn chữ chia sẻ
 lib/*.test.ts        unit test (Vitest)
+
+app/p/[code]         trang một phòng online (/p/TET27)
+app/api/...          Route Handlers làm “trọng tài” cho chế độ online
+components/online/   useRoom (đồng bộ, presence, kết nối lại), màn phòng, 3 trò online
+lib/online/engine.ts lõi chung cho mọi trò online: kiểu dữ liệu, vào/rời/mời ra/nhận chủ phòng (hàm thuần)
+lib/online/games/    luật online riêng từng trò: score.ts, wheel.ts, fortune.ts
+lib/online/server.ts đọc dữ liệu, xác thực, giới hạn tần suất, ghi qua RPC (chỉ chạy trên server)
+supabase/migrations/ SQL tạo bảng, RLS, Realtime, hàm ghi và dọn rác
+supabase/tests/      kiểm tra migration + RLS trên Postgres trong bộ nhớ (PGlite)
 ```
 
 Mỗi ván lưu bảng điểm theo hạng tại thời điểm chơi, nên khi sửa luật thì các ván cũ giữ nguyên điểm.
@@ -78,6 +92,49 @@ File JSON xuất ra cũng đi qua cùng bước migrate khi nhập lại.
 
 Các version hiện có: 1 (bản đầu tiên), 2 (cùng cấu trúc với 1; bản 2 từng có trường `guide`, nay đã bỏ và được lược khi đọc), 3 (thêm `lixi` và `fortune`).
 
+## Chế độ online
+
+### Cách hoạt động
+
+- Máy người chơi **chỉ đọc**. Mọi thao tác (tạo/vào phòng, nhập ván, quay, xin quẻ...) gọi `POST /api/rooms/[code]/action`.
+  Server kiểm tra đúng người, đúng phòng, đúng lượt, rồi ghi bằng service key qua hàm SQL `apply_room_action`:
+  khớp `rooms.version` + mọi thay đổi nằm trong **một giao dịch**.
+- **Kết quả ngẫu nhiên do server quyết định** bằng `crypto` của Node: thẻ lì xì, ô dừng của vòng quay, quẻ.
+  Bao lì xì chưa xé thì thẻ nằm ở bảng `wheel_secrets` (RLS không cho ai đọc), vòng quay chỉ nhận ô dừng và mốc bắt đầu.
+- Thao tác cần “đúng lượt” (quay, chốt lượt, hoàn tác, xoá hết...) gửi kèm `version` máy đang thấy; lệch thì trả
+  409 “Vừa có người khác cập nhật” và máy tải lại trạng thái.
+- Mỗi thao tác đều tăng `rooms.version`, nên mỗi máy chỉ nghe Realtime trên **đúng một dòng** `rooms` của phòng mình
+  (RLS lọc), có tín hiệu thì đọc lại toàn bộ trạng thái qua `GET /api/rooms/[code]`. Có thêm đọc lại mỗi 15 giây phòng khi
+  rớt tín hiệu. Presence trên kênh `room:{code}` cho chấm xanh/xám và “… đang quay / đang nhập ván”.
+- Ván, lượt quay, quẻ được tính lại từ dữ liệu gốc (không lưu điểm cộng dồn); bảng `events` ghi nhật ký mọi việc.
+- Dùng lại hàm thuần của bản một máy: `lib/scoring.ts`, `lib/lixi.ts` (`drawSpin`, `resolveCard`), `lib/fortune.ts`.
+- Thêm trò online mới: viết một `GameRules` trong `lib/online/games/` (tạo phòng, các thao tác, dựng trạng thái) và thêm vào
+  `GAMES`. Phòng, người chơi, đồng bộ, vào lại, chủ phòng dùng chung.
+- Chống phá: tối đa 6 lần tạo phòng / 20 lần vào phòng mỗi 10 phút trên mỗi danh tính, phòng tối đa 10 người, tên tối đa 20 ký tự.
+- Dọn rác: phòng hết hạn 2 ngày sau lần hoạt động cuối. Vercel Cron gọi `/api/cron/cleanup` mỗi ngày (`vercel.json`),
+  ngoài ra mỗi lần tạo phòng cũng dọn.
+
+### Cài đặt Supabase
+
+1. Tạo project ở https://supabase.com.
+2. **SQL Editor** → dán toàn bộ file `supabase/migrations/20261218000000_online.sql` → **Run**.
+   (Hoặc dùng Supabase CLI: `supabase link` rồi `supabase db push`.)
+3. **Authentication → Sign In / Providers** → bật **Allow anonymous sign-ins**.
+   Nên bật thêm CAPTCHA hoặc giữ giới hạn tần suất mặc định của Auth để tránh bị tạo danh tính hàng loạt.
+4. **Project Settings → API Keys**: lấy URL, publishable key (hoặc anon key) và secret key (hoặc service_role key).
+5. Chép `.env.example` thành `.env.local` và điền vào. Trên Vercel: **Settings → Environment Variables**, thêm đúng các biến đó
+   rồi deploy lại.
+
+| Biến | Dùng ở | Ghi chú |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | máy + server | `https://<project>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` hoặc `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | máy + server | khoá công khai |
+| `SUPABASE_SERVICE_ROLE_KEY` hoặc `SUPABASE_SECRET_KEY` | **chỉ server** | không bao giờ đặt tiền tố `NEXT_PUBLIC_` |
+| `CRON_SECRET` | server | tuỳ chọn; Vercel Cron gửi kèm để gọi dọn rác |
+
+Service key chỉ được import trong `lib/supabase/admin.ts`, file này có `import "server-only"` nên build sẽ báo lỗi nếu lỡ
+dùng trong component chạy trên trình duyệt.
+
 ## Chạy ở máy
 
 Cần Node.js 20.9 trở lên (có file `.nvmrc`).
@@ -93,7 +150,8 @@ Muốn thử trên điện thoại cùng mạng Wi-Fi: chạy `npm run dev`, r�
 
 ## Deploy lên Vercel
 
-App là trang tĩnh, không cần biến môi trường hay cơ sở dữ liệu.
+Phần một máy không cần biến môi trường hay cơ sở dữ liệu. Muốn bật chơi online thì làm thêm phần
+[Cài đặt Supabase](#cài-đặt-supabase) và thêm biến môi trường trên Vercel.
 
 **Cách 1: qua GitHub (khuyên dùng)**
 1. Đẩy code lên GitHub.
@@ -110,4 +168,4 @@ vercel --prod   # deploy bản chính thức
 
 **Mẹo trên điện thoại:** mở link Vercel bằng Safari (iPhone) hoặc Chrome (Android) và chọn "Thêm vào Màn hình chính" để dùng như một app.
 
-> Lưu ý: dữ liệu nằm trong trình duyệt của từng máy. Xoá dữ liệu trình duyệt hoặc dùng tab ẩn danh sẽ mất dữ liệu. Nên dùng **Xuất JSON** để sao lưu.
+> Lưu ý: dữ liệu chơi một máy nằm trong trình duyệt của từng máy. Xoá dữ liệu trình duyệt hoặc dùng tab ẩn danh sẽ mất dữ liệu. Nên dùng **Xuất JSON** để sao lưu.

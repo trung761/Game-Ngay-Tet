@@ -324,6 +324,7 @@ export function FortunePaper({ fortune: f, name }: { fortune: Fortune; name: str
         <div className="text-xs font-semibold uppercase tracking-widest text-amber-800">Quẻ của {name}</div>
         <div className={`mt-1 font-serif text-3xl font-black ${special ? "text-slate-700" : "text-red-700"}`}>{f.rank}</div>
         <h3 className="mt-1 font-serif text-xl font-bold text-amber-900">{f.title}</h3>
+        {f.story && <p className="mt-1 text-[13px] italic text-amber-800/90">📖 {f.story}</p>}
         <div className="my-3 font-serif text-[17px] italic leading-relaxed text-stone-900 [text-wrap:balance]">
           <p>{f.verse[0]}</p>
           <p>{f.verse[1]}</p>
@@ -348,6 +349,12 @@ export function FortunePaper({ fortune: f, name }: { fortune: Fortune; name: str
               <dd className="text-stone-700">{v.text}</dd>
             </div>
           ))}
+          {f.extra?.map((e) => (
+            <div key={e.label}>
+              <dt className="font-semibold text-amber-900">• {e.label}</dt>
+              <dd className="text-stone-700">{e.text}</dd>
+            </div>
+          ))}
         </dl>
         <div className="mt-3 grid grid-cols-3 gap-1.5 text-xs">
           <div className="rounded-lg bg-red-700 p-2 text-white">
@@ -364,6 +371,11 @@ export function FortunePaper({ fortune: f, name }: { fortune: Fortune; name: str
           </div>
         </div>
         <p className="mt-3 rounded-lg bg-amber-100 p-2 text-sm font-semibold text-red-800">🚫 {f.taboo}</p>
+        {f.wish && (
+          <p className="mt-3 rounded-xl border-2 border-yellow-400 bg-red-700 px-3 py-2.5 font-serif text-[15px] font-semibold leading-relaxed text-yellow-100">
+            🧧 {f.wish}
+          </p>
+        )}
       </div>
       <div className="h-4 bg-gradient-to-t from-amber-800 to-amber-600" />
     </section>

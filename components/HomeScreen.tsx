@@ -14,7 +14,7 @@ type LocalTab = "play" | "lixi" | "fortune";
 
 const GAMES: { mode: Mode; tab: LocalTab; desc: string; bg: string }[] = [
   { mode: "score", tab: "play", desc: "Ghi điểm theo hạng, tổng luôn bằng 0.", bg: "from-blue-600 to-indigo-700" },
-  { mode: "wheel", tab: "lixi", desc: "Quay, xé bao, rút thẻ thưởng phạt.", bg: "from-red-600 to-rose-700" },
+  { mode: "wheel", tab: "lixi", desc: "Rút thẻ thưởng phạt, hoặc quay ra mệnh giá lì xì kèm lời chúc.", bg: "from-red-600 to-rose-700" },
   { mode: "fortune", tab: "fortune", desc: "Lắc ống xăm xin quẻ đầu năm.", bg: "from-amber-500 to-red-600" },
 ];
 

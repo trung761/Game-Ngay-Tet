@@ -1,4 +1,4 @@
-# Tính điểm trò chơi
+# Góc Tết · Chơi Tết cùng hội bạn
 
 Web app cho nhóm bạn chơi ngày Tết, dùng chủ yếu trên điện thoại. Gồm 3 phần, chung một danh sách người chơi:
 
@@ -45,7 +45,7 @@ Công nghệ: Next.js (App Router) + TypeScript + Tailwind CSS; online dùng Sup
 
 **🎋 Bốc Thăm Đầu Năm** (tab Xin quẻ)
 - Lắc điện thoại thật (DeviceMotion; iPhone sẽ xin quyền) hoặc bấm nút để lắc ống xăm; que xăm văng ra, tờ quẻ đỏ mở cuộn.
-- 60 quẻ viết trọn trong `lib/fortunes-data.ts`: hạng quẻ, hai câu lục bát, lời giải hài, vận tiền / tình / công việc, số, màu, món ăn may mắn, điều kiêng vui. Không có quẻ xấu.
+- 120 quẻ viết trọn trong `lib/fortunes-data.ts` và `lib/fortunes-extra-*.ts` (60 quẻ sau có thêm điển tích, gia đạo / sức khoẻ / xuất hành…, và lời chúc Tết như quẻ xăm ở chùa): hạng quẻ, hai câu lục bát, lời giải hài, vận tiền / tình / công việc, số, màu, món ăn may mắn, điều kiêng vui. Không có quẻ xấu.
 - Nút loa đọc to quẻ (Web Speech API, giọng tiếng Việt nếu máy có).
 - Mỗi người xin lại được 1 lần; xin lại có 30% ra quẻ “Trời đã cho mà còn chê”.
 - Ảnh quẻ cỡ story 1080×1920 và ảnh ghép quẻ cả nhóm (vẽ bằng canvas), chia sẻ hoặc tải về.

@@ -1,10 +1,13 @@
 import type { Fortune } from "./fortune-types";
+import { FORTUNES_A } from "./fortunes-extra-a";
+import { FORTUNES_B } from "./fortunes-extra-b";
+import { FORTUNES_C } from "./fortunes-extra-c";
 
 /**
  * Bộ quẻ "Bốc Thăm Đầu Năm": 60 quẻ, mỗi quẻ viết trọn một ý.
  * Phân bố: Thượng thượng cát 5 · Đại cát 10 · Thượng cát 15 · Trung cát 15 · Tiểu cát 15.
  */
-export const FORTUNES: Fortune[] = [
+const BASE: Fortune[] = [
   // ───────────── Thượng thượng cát ─────────────
   {
     id: "q01",
@@ -915,3 +918,6 @@ export const FORTUNES: Fortune[] = [
     taboo: "Kiêng học thuộc lời chúc dài quá ba câu.",
   },
 ];
+
+/** 60 quẻ gốc + 60 quẻ kiểu xăm chùa (có điển tích, các mặt khác, lời chúc Tết). */
+export const FORTUNES: Fortune[] = [...BASE, ...FORTUNES_A, ...FORTUNES_B, ...FORTUNES_C];

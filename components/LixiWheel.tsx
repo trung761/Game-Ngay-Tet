@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { tick, vibrate } from "@/lib/sound";
 
-const SEGMENTS = 8;
-const SEG_ANGLE = 360 / SEGMENTS;
+const ENVELOPES = 8;
 const COLORS = ["#c81e1e", "#e0a100", "#b91c1c", "#f59e0b", "#dc2626", "#d97706", "#991b1b", "#eab308"];
 
 export type WheelSpin = {
@@ -18,7 +17,8 @@ export type WheelSpin = {
 };
 
 /** Góc (độ) để kim ở đỉnh chỉ vào giữa ô `slot`, có lệch nhẹ cho tự nhiên. */
-function targetAngle(slot: number, key: string | number): number {
+function targetAngle(slot: number, key: string | number, segments: number): number {
+  const SEG_ANGLE = 360 / segments;
   let h = 0;
   for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const jitter = ((h % 1000) / 1000 - 0.5) * SEG_ANGLE * 0.6;
@@ -26,14 +26,16 @@ function targetAngle(slot: number, key: string | number): number {
 }
 
 /**
- * Vòng quay 8 bao lì xì. Mỗi lượt `spin` mới thì quay chậm dần, kêu tạch tạch rồi dừng đúng ô `slot`.
+ * Vòng quay: mặc định 8 bao lì xì; truyền `labels` thì mỗi ô ghi một nhãn (ví dụ mệnh giá). Mỗi lượt `spin` mới thì quay chậm dần, kêu tạch tạch rồi dừng đúng ô `slot`.
  * Máy vào muộn (đã quá thời gian quay) thì hiện thẳng vị trí dừng.
  */
 export function LixiWheel({
   spin,
   sound,
   onDone,
+  labels,
 }: {
+  labels?: string[];
   spin: WheelSpin | null;
   sound: boolean;
   onDone?: (slot: number, late: boolean) => void;
@@ -42,16 +44,21 @@ export function LixiWheel({
   const angleRef = useRef(0);
   const doneRef = useRef(onDone);
   const soundRef = useRef(sound);
+  const SEGMENTS = labels?.length || ENVELOPES;
+  const SEG_ANGLE = 360 / SEGMENTS;
+  const segRef = useRef(SEG_ANGLE);
   useEffect(() => {
     doneRef.current = onDone;
     soundRef.current = sound;
+    segRef.current = 360 / (labels?.length || ENVELOPES);
   });
 
   const key = spin?.key;
   useEffect(() => {
     if (!spin) return;
     const start = angleRef.current;
-    const target = targetAngle(spin.slot, spin.key);
+    const SEG_ANGLE = segRef.current;
+    const target = targetAngle(spin.slot, spin.key, Math.round(360 / SEG_ANGLE));
     const delta = (((target - (start % 360)) % 360) + 360) % 360;
     const total = 360 * 5 + delta;
     const end = start + total;
@@ -111,9 +118,34 @@ export function LixiWheel({
             const mid = ((i + 0.5) * SEG_ANGLE - 90) * (Math.PI / 180);
             const tx = c + 95 * Math.cos(mid);
             const ty = c + 95 * Math.sin(mid);
+            if (labels) {
+              const lx = c + 100 * Math.cos(mid);
+              const ly = c + 100 * Math.sin(mid);
+              const label = labels[i];
+              return (
+                <g key={i}>
+                  <path d={wedge(i)} fill={COLORS[i % COLORS.length]} stroke="#fde68a" strokeWidth="2" />
+                  <text
+                    x={lx}
+                    y={ly}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    transform={`rotate(${(i + 0.5) * SEG_ANGLE - 90} ${lx} ${ly})`}
+                    fontSize={label.length > 5 ? 15 : 18}
+                    fontWeight="900"
+                    fill="#fffbeb"
+                    stroke="#7f1d1d"
+                    strokeWidth="0.8"
+                    paintOrder="stroke"
+                  >
+                    {label}
+                  </text>
+                </g>
+              );
+            }
             return (
               <g key={i}>
-                <path d={wedge(i)} fill={COLORS[i]} stroke="#fde68a" strokeWidth="2" />
+                <path d={wedge(i)} fill={COLORS[i % COLORS.length]} stroke="#fde68a" strokeWidth="2" />
                 <g transform={`translate(${tx} ${ty}) rotate(${(i + 0.5) * SEG_ANGLE})`}>
                   <rect x="-14" y="-19" width="28" height="38" rx="4" fill="#dc2626" stroke="#fde68a" strokeWidth="2" />
                   <path d="M-14 -11 Q0 0 14 -11" fill="none" stroke="#fde68a" strokeWidth="2" />

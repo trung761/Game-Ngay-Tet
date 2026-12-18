@@ -2,9 +2,10 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Tính điểm trò chơi",
-  description: "Tính điểm cho nhóm bạn chơi game, tổng điểm bằng 0",
-  appleWebApp: { capable: true, title: "Tính điểm", statusBarStyle: "default" },
+  title: "Góc Tết · Chơi Tết cùng hội bạn",
+  description: "Tính điểm, vòng quay lì xì, xin quẻ đầu năm: chơi chung một máy hoặc mỗi người một điện thoại.",
+  applicationName: "Góc Tết",
+  appleWebApp: { capable: true, title: "Góc Tết", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

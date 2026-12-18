@@ -3,7 +3,7 @@ export const FORTUNE_RANKS = ["Thượng thượng cát", "Đại cát", "Thư�
 export type FortuneRank = (typeof FORTUNE_RANKS)[number];
 
 export type Fortune = {
-  /** "q01".."q60" cho quẻ có sẵn, "c-..." cho quẻ nội bộ, "troi-cho" cho quẻ đặc biệt. */
+  /** "q01".."q120" cho quẻ có sẵn, "c-..." cho quẻ nội bộ, "troi-cho" cho quẻ đặc biệt. */
   id: string;
   rank: FortuneRank;
   /** Tên quẻ ngắn, ví dụ "Rồng mây hội ngộ". */
@@ -21,4 +21,10 @@ export type Fortune = {
   luckyFood: string;
   /** Một điều kiêng vui. */
   taboo: string;
+  /** Điển tích (như quẻ xăm ở chùa), một câu. */
+  story?: string;
+  /** Các mặt khác của quẻ: Gia đạo, Sức khoẻ, Học hành, Xuất hành... */
+  extra?: { label: string; text: string }[];
+  /** Lời chúc Tết gửi người bốc được quẻ. */
+  wish?: string;
 };

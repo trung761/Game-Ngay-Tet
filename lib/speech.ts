@@ -10,18 +10,22 @@ const RATE_KEY = "tts:rate";
 const VOICE_KEY = "tts:voice";
 
 export function speechParts(f: Fortune, name: string): SpeechPart[] {
-  return [
+  const parts: SpeechPart[] = [
     { text: `Quẻ của ${name}.`, pitch: 1.1, pauseAfter: 250 },
     { text: `${f.rank}! ${f.title}!`, pitch: 1.2, rate: 0.9, pauseAfter: 450 },
+    ...(f.story ? [{ text: f.story, rate: 0.95, pauseAfter: 400 }] : []),
     { text: f.verse[0], rate: 0.85, pitch: 1.05, pauseAfter: 250 },
     { text: f.verse[1], rate: 0.85, pitch: 1.05, pauseAfter: 500 },
     { text: `Lời giải: ${f.meaning}`, pauseAfter: 350 },
     { text: `Tiền bạc: ${f.money.text}`, pauseAfter: 200 },
     { text: `Tình duyên: ${f.love.text}`, pauseAfter: 200 },
     { text: `Công việc: ${f.work.text}`, pauseAfter: 350 },
+    ...(f.extra ?? []).map((e) => ({ text: `${e.label}: ${e.text}`, pauseAfter: 200 })),
     { text: `Số may mắn: ${f.luckyNumber}. Màu may mắn: ${f.luckyColor}. Món ăn may mắn: ${f.luckyFood}.`, pauseAfter: 350 },
-    { text: f.taboo, pitch: 1.15 },
+    { text: f.taboo, pitch: 1.15, pauseAfter: 400 },
   ];
+  if (f.wish) parts.push({ text: f.wish, pitch: 1.1, rate: 0.95 });
+  return parts;
 }
 
 export function speechSupported(): boolean {

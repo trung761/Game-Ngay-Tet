@@ -206,6 +206,15 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
           <li>
             Bấm <b>Xem bộ thẻ</b> để xem cả 32 thẻ. <b>Chơi lại từ đầu</b> xoá bảo vật và nhật ký các lượt.
           </li>
+          <li>
+            <b>💵 Quay mệnh giá</b> (chọn ở đầu màn hình, chơi một máy): vòng quay ra số tiền lì xì, chạm để mở bao, kèm một lời chúc Tết
+            (bấm <b>Lời chúc khác</b> để đổi, <b>Đọc lời chúc</b> để máy đọc to). Không cần thêm người chơi; có người chơi thì app xoay
+            vòng từng người nhận.
+          </li>
+          <li>
+            Ở <b>Mệnh giá và số bao</b>, chỉnh từng mệnh giá và số bao. Bật <b>Số bao có hạn</b> thì giống chuẩn bị sẵn bao thật: quay ra
+            bao nào bớt bao đó, hết là thôi, app tính luôn tổng tiền cần chuẩn bị. Tắt đi thì số bao chỉ là tỉ lệ ra.
+          </li>
         </ul>
       </Section>
 
@@ -231,7 +240,7 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
             <b>📸 Ảnh story</b> tạo ảnh quẻ cỡ story để đăng. <b>🖼️ Ảnh ghép cả nhóm</b> ghép quẻ của mọi người để gửi nhóm chat.
           </li>
           <li>
-            <b>Quẻ nội bộ</b>: nhóm tự viết thêm quẻ về nhau, bật “Trộn quẻ nội bộ” để chúng nằm chung ống xăm với 60 quẻ có sẵn.
+            <b>Quẻ nội bộ</b>: nhóm tự viết thêm quẻ về nhau, bật “Trộn quẻ nội bộ” để chúng nằm chung ống xăm với 120 quẻ có sẵn.
           </li>
         </ul>
       </Section>

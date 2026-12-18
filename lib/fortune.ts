@@ -58,14 +58,19 @@ export function rerollFortune(pool: Fortune[], avoid: string | string[], rng: ()
 export function speechText(f: Fortune, name: string): string {
   return [
     `Quẻ của ${name}. ${f.rank}. ${f.title}.`,
+    f.story ?? "",
     `${f.verse[0]} ${f.verse[1]}`,
     `Lời giải: ${f.meaning}`,
     `Tiền bạc: ${f.money.text}`,
     `Tình duyên: ${f.love.text}`,
     `Công việc: ${f.work.text}`,
+    ...(f.extra ?? []).map((e) => `${e.label}: ${e.text}`),
     `Số may mắn: ${f.luckyNumber}. Màu may mắn: ${f.luckyColor}. Món ăn may mắn: ${f.luckyFood}.`,
     f.taboo,
-  ].join(" ");
+    f.wish ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function shareText(f: Fortune, name: string): string {
@@ -73,6 +78,7 @@ export function shareText(f: Fortune, name: string): string {
   return [
     `🎋 Quẻ đầu năm của ${name}`,
     `【${f.rank}】 ${f.title}`,
+    ...(f.story ? [`📖 ${f.story}`] : []),
     "",
     f.verse[0],
     f.verse[1],
@@ -81,7 +87,9 @@ export function shareText(f: Fortune, name: string): string {
     `💰 Tiền ${star(f.money.stars)} ${f.money.text}`,
     `💕 Tình ${star(f.love.stars)} ${f.love.text}`,
     `💼 Việc ${star(f.work.stars)} ${f.work.text}`,
+    ...(f.extra ?? []).map((e) => `• ${e.label}: ${e.text}`),
     `🔢 Số ${f.luckyNumber} · 🎨 ${f.luckyColor} · 🍜 ${f.luckyFood}`,
     `🚫 ${f.taboo}`,
+    ...(f.wish ? ["", `🧧 ${f.wish}`] : []),
   ].join("\n");
 }

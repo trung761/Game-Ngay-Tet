@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AppState, LixiState } from "@/lib/types";
 import {
   CARD_BY_ID,
@@ -20,10 +20,49 @@ import { newId } from "@/lib/id";
 import { unlockAudio } from "@/lib/sound";
 import { LixiWheel, type WheelSpin } from "./LixiWheel";
 import { LixiReveal, type Votes } from "./LixiReveal";
+import { LixiMoney } from "./LixiMoney";
 import { Modal } from "./Modal";
 import { ColorDot } from "./PlayerChip";
 
-export function LixiScreen({
+type Mode = "cards" | "money";
+const MODE_KEY = "lixi:mode";
+
+/** Vòng Quay Lì Xì có hai kiểu chơi: bốc thẻ thưởng phạt, hoặc quay ra mệnh giá lì xì kèm lời chúc. */
+export function LixiScreen(props: { state: AppState; update: (fn: (s: AppState) => AppState) => void; onGoSetup: () => void }) {
+  const [mode, setModeState] = useState<Mode>("cards");
+  useEffect(() => {
+    if (localStorage.getItem(MODE_KEY) === "money") setModeState("money");
+  }, []);
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    localStorage.setItem(MODE_KEY, m);
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <div role="tablist" aria-label="Kiểu chơi" className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm">
+        {(
+          [
+            ["cards", "🎴 Thẻ thưởng phạt"],
+            ["money", "💵 Quay mệnh giá"],
+          ] as const
+        ).map(([m, label]) => (
+          <button
+            key={m}
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => setMode(m)}
+            className={`h-11 rounded-xl text-sm font-bold ${mode === m ? "bg-red-600 text-white" : "text-slate-600 active:bg-slate-100"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "cards" ? <LixiCardGame {...props} /> : <LixiMoney players={props.state.players} sound={props.state.lixi.sound} />}
+    </div>
+  );
+}
+
+function LixiCardGame({
   state,
   update,
   onGoSetup,

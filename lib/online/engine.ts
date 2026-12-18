@@ -11,6 +11,8 @@ export type RoomRow = {
   id: string;
   code: string;
   host_id: string;
+  /** Người tạo phòng (null với phòng tạo trước khi có cột này). */
+  owner_id?: string | null;
   mode: Mode;
   settings: Row;
   state: Row;
@@ -214,6 +216,14 @@ export function hostSuccessor(ctx: Ctx): string | null {
     if (p.user_id !== ctx.room.host_id && ctx.now - ms(p.last_seen_at) < HOST_TIMEOUT_MS) return p.user_id;
   }
   return null;
+}
+
+/** Người tạo phòng quay lại: lấy lại quyền chủ phòng bất cứ lúc nào. */
+export function reclaimHost(ctx: Ctx): Outcome {
+  requireMember(ctx);
+  if (isHost(ctx)) return { guard: false, writes: [] };
+  if ((ctx.room.owner_id ?? null) !== ctx.userId) throw new ActionError(403, "Chỉ người tạo phòng mới lấy lại quyền được");
+  return { guard: false, hostId: ctx.userId, writes: [eventWrite(ctx, "reclaim_host", {})] };
 }
 
 export function claimHost(ctx: Ctx): Outcome {

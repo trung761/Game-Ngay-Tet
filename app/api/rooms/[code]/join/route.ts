@@ -5,7 +5,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ code: string }
   return handle(async () => {
     const userId = await requireUser(req);
     const { code } = await ctx.params;
-    await joinAction(code, userId, await readJson(req));
-    return json({ ok: true });
+    return json({ ok: true, ...(await joinAction(code, userId, await readJson(req))) });
   });
 }

@@ -1,8 +1,8 @@
 import "server-only";
-import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { supabaseAdmin, SERVER_ONLINE_ENABLED } from "../supabase/admin";
-import { makeRoomCode, isValidCode } from "./code";
+import { CODE_ALPHABET, makeRoomCode, isValidCode } from "./code";
 import {
   ActionError,
   CONFLICT_MESSAGE,
@@ -12,6 +12,7 @@ import {
   type RoomRow,
   type Row,
   claimHost,
+  reclaimHost,
   joinRoom,
   joinSchema,
   nameSchema,
@@ -94,7 +95,7 @@ async function loadRoom(code: string): Promise<RoomRow> {
   if (!isValidCode(code)) throw new ActionError(404, "Mã phòng không đúng");
   const { data, error } = await supabaseAdmin()
     .from("rooms")
-    .select("id, code, host_id, mode, settings, state, version, expires_at")
+    .select("id, code, host_id, owner_id, mode, settings, state, version, expires_at")
     .eq("code", code)
     .maybeSingle();
   if (error) throw error;
@@ -138,6 +139,7 @@ export function snapshotOf(ctx: Ctx): RoomSnapshot {
     code: ctx.room.code,
     mode: ctx.room.mode,
     hostId: ctx.room.host_id,
+    ownerId: ctx.room.owner_id ?? ctx.room.host_id,
     version: ctx.room.version,
     me: ctx.userId,
     players: ctx.players.map(toOnlinePlayer),
@@ -237,21 +239,79 @@ export function decide(ctx: Ctx, type: string, input: unknown): Outcome {
     }
     case "claimHost":
       return claimHost(ctx);
+    case "reclaimHost":
+      return reclaimHost(ctx);
   }
   const def = rules.actions[type];
   if (!def) throw new ActionError(400, "Thao tác không hợp lệ");
   return def.run(ctx, def.schema.parse(input));
 }
 
-export async function joinAction(code: string, userId: string, body: unknown): Promise<void> {
+// ---------------------------------------------------------------------
+// Mã giữ chỗ: đổi máy / đổi trình duyệt vẫn lấy lại đúng chỗ (kể cả quyền chủ phòng)
+// ---------------------------------------------------------------------
+
+/** 10 ký tự (bảng chữ của mã phòng), dạng XXXXX-XXXXX. Server chỉ lưu mã băm. */
+function makeSeatKey(): string {
+  let s = "";
+  for (let i = 0; i < 10; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return `${s.slice(0, 5)}-${s.slice(5)}`;
+}
+
+function hashSeatKey(roomId: string, key: string): string {
+  const clean = key.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return createHash("sha256").update(`${roomId}:${clean}`).digest("hex");
+}
+
+async function issueSeatKey(roomId: string, userId: string): Promise<string> {
+  const key = makeSeatKey();
+  const { error } = await supabaseAdmin()
+    .from("player_keys")
+    .upsert({ room_id: roomId, user_id: userId, key_hash: hashSeatKey(roomId, key) }, { onConflict: "room_id,user_id" });
+  if (error) throw error;
+  return key;
+}
+
+/** Người trong phòng tạo mã giữ chỗ mới (mã cũ hết hiệu lực). */
+export async function newSeatKey(code: string, userId: string): Promise<{ key: string }> {
+  const room = await loadRoom(code);
+  const { data, error } = await supabaseAdmin().from("room_players").select("user_id").eq("room_id", room.id).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new ActionError(403, "Bạn không ở trong phòng này");
+  await rateLimit(userId, "seatkey", 10, 600);
+  return { key: await issueSeatKey(room.id, userId) };
+}
+
+const reclaimSchema = z.object({ key: z.string().trim().min(10).max(20) });
+
+/** Dùng mã giữ chỗ để lấy lại chỗ cũ trên máy này. */
+export async function reclaimSeat(code: string, userId: string, body: unknown): Promise<{ ok: true }> {
+  const { key } = reclaimSchema.parse(body);
+  // Chặn đoán mã: 10 lần / 10 phút (mã có ~10^14 khả năng).
+  await rateLimit(userId, "reclaim", 10, 600);
+  const room = await loadRoom(code);
+  const { data, error } = await supabaseAdmin().rpc("reclaim_seat", {
+    p_room: room.id,
+    p_key_hash: hashSeatKey(room.id, key),
+    p_new: userId,
+  });
+  if (error) {
+    if (/already_member/.test(error.message)) throw new ActionError(409, "Máy này đang có chỗ khác trong phòng rồi");
+    throw error;
+  }
+  if (!data) throw new ActionError(404, "Mã giữ chỗ không đúng (hoặc đã được tạo mã mới)");
+  return { ok: true };
+}
+
+export async function joinAction(code: string, userId: string, body: unknown): Promise<{ key?: string }> {
   const { name } = joinSchema.parse(body);
   const pre = await loadCtx(code, userId);
-  if (pre.me) return;
+  if (pre.me) return {};
   await rateLimit(userId, "join", 20, 600);
   for (let attempt = 0; attempt < 4; attempt++) {
     const ctx = attempt === 0 ? pre : await loadCtx(code, userId);
-    if (ctx.me) return;
-    if ((await apply(ctx, joinRoom(ctx, name))) !== null) return;
+    if (ctx.me) return {};
+    if ((await apply(ctx, joinRoom(ctx, name))) !== null) return { key: await issueSeatKey(ctx.room.id, userId) };
   }
   throw new ActionError(409, `${CONFLICT_MESSAGE}, thử lại nhé`);
 }
@@ -273,7 +333,7 @@ const createSchema = z.object({
   options: z.unknown().optional(),
 });
 
-export async function createRoom(userId: string, body: unknown): Promise<{ code: string }> {
+export async function createRoom(userId: string, body: unknown): Promise<{ code: string; key: string }> {
   const req = createSchema.parse(body);
   await rateLimit(userId, "create", 6, 600);
   const db = supabaseAdmin();
@@ -286,8 +346,8 @@ export async function createRoom(userId: string, body: unknown): Promise<{ code:
     const code = makeRoomCode((n) => randomInt(n));
     const { data, error } = await db
       .from("rooms")
-      .insert({ code, host_id: userId, mode: req.mode, settings, state })
-      .select("id, code, host_id, mode, settings, state, version, expires_at")
+      .insert({ code, host_id: userId, owner_id: userId, mode: req.mode, settings, state })
+      .select("id, code, host_id, owner_id, mode, settings, state, version, expires_at")
       .single();
     if (error?.code === "23505") continue; // trùng mã: thử mã khác
     if (error) throw error;
@@ -305,7 +365,7 @@ export async function createRoom(userId: string, body: unknown): Promise<{ code:
     if ((await apply(ctx, { ...out, writes: [...out.writes, { table: "events", op: "insert", values: { id: randomUUID(), user_id: userId, type: "create", payload: { mode: req.mode } } }] })) === null) {
       throw new ActionError(500, "Không tạo được phòng");
     }
-    return { code };
+    return { code, key: await issueSeatKey(ctx.room.id, userId) };
   }
   throw new ActionError(500, "Không tạo được mã phòng, thử lại nhé");
 }

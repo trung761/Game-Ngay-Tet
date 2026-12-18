@@ -32,10 +32,24 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = <T>(path: string, body: unknown) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 export const onlineApi = {
-  createRoom: (mode: Mode, name: string, options: unknown) => post<{ code: string }>("/api/rooms", { mode, name, options }),
+  createRoom: async (mode: Mode, name: string, options: unknown) => {
+    const res = await post<{ code: string; key: string }>("/api/rooms", { mode, name, options });
+    onlineMemory.setSeatKey(res.code, res.key);
+    return res;
+  },
   getRoom: (code: string) =>
     call<{ member: true; room: RoomSnapshot } | { member: false; preview: RoomPreview }>(`/api/rooms/${code}`),
-  join: (code: string, name: string) => post<{ ok: true }>(`/api/rooms/${code}/join`, { name }),
+  join: async (code: string, name: string) => {
+    const res = await post<{ ok: true; key?: string }>(`/api/rooms/${code}/join`, { name });
+    if (res.key) onlineMemory.setSeatKey(code, res.key);
+    return res;
+  },
+  reclaim: (code: string, key: string) => post<{ ok: true }>(`/api/rooms/${code}/reclaim`, { key }),
+  newSeatKey: async (code: string) => {
+    const res = await post<{ key: string }>(`/api/rooms/${code}/seat-key`, {});
+    onlineMemory.setSeatKey(code, res.key);
+    return res;
+  },
   action: (code: string, type: string, input: unknown, version?: number) =>
     post<{ version: number; reply?: unknown }>(`/api/rooms/${code}/action`, { type, input, version }),
   heartbeat: (code: string) => post<{ ok: true }>(`/api/rooms/${code}/heartbeat`, {}),
@@ -47,6 +61,16 @@ export const onlineApi = {
 const LAST_ROOM = "online:lastRoom";
 const LAST_NAME = "online:name";
 const STAY_HOME = "online:stayHome";
+const SEAT_KEYS = "online:seatKeys";
+
+type SeatKeys = Record<string, { key: string; at: number }>;
+function readSeatKeys(): SeatKeys {
+  try {
+    return JSON.parse(localStorage.getItem(SEAT_KEYS) || "{}") as SeatKeys;
+  } catch {
+    return {};
+  }
+}
 
 export const onlineMemory = {
   lastRoom: () => (typeof localStorage === "undefined" ? null : localStorage.getItem(LAST_ROOM)),
@@ -59,6 +83,17 @@ export const onlineMemory = {
   /** Người dùng chủ động về trang chủ: trong phiên này không tự chuyển vào phòng nữa. */
   stayHome: () => typeof sessionStorage !== "undefined" && sessionStorage.getItem(STAY_HOME) === "1",
   setStayHome: () => sessionStorage.setItem(STAY_HOME, "1"),
+  /** Mã giữ chỗ của máy này trong từng phòng (giữ 20 phòng gần nhất). */
+  seatKey: (code: string): string | null => (typeof localStorage === "undefined" ? null : (readSeatKeys()[code]?.key ?? null)),
+  setSeatKey: (code: string, key: string | null) => {
+    const all = readSeatKeys();
+    if (key) all[code] = { key, at: Date.now() };
+    else delete all[code];
+    const kept = Object.entries(all)
+      .sort((a, b) => b[1].at - a[1].at)
+      .slice(0, 20);
+    localStorage.setItem(SEAT_KEYS, JSON.stringify(Object.fromEntries(kept)));
+  },
 };
 
 export function roomUrl(code: string): string {

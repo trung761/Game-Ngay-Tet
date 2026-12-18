@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ONLINE_ENABLED } from "@/lib/supabase/config";
-import { onlineMemory, roomUrl } from "@/lib/online/client";
+import { onlineApi, onlineMemory, roomUrl } from "@/lib/online/client";
 import { HOST_TIMEOUT_MS, MAX_NAME_LENGTH, MODE_META, type OnlinePlayer, type RoomSnapshot } from "@/lib/online/types";
 import { Modal } from "../Modal";
 import { QrCode } from "./QrCode";
@@ -54,6 +54,9 @@ function RoomInner({ code }: { code: string }) {
       <Centered>
         <div className="text-5xl">👋</div>
         <p className="font-semibold">Bạn không còn ở trong phòng {code}.</p>
+        <p className="text-sm text-slate-500">
+          Có thể bạn đã rời phòng, bị chủ phòng mời ra, hoặc chỗ của bạn vừa được chuyển sang máy khác bằng mã giữ chỗ.
+        </p>
         <HomeLink />
       </Centered>
     );
@@ -108,7 +111,22 @@ function JoinForm({ api, code, preview }: { api: RoomApi<unknown>; code: string;
   const [name, setName] = useState(() => onlineMemory.name());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showKey, setShowKey] = useState(false);
+  const [key, setKey] = useState("");
+  const [keyError, setKeyError] = useState<string | null>(null);
   const meta = MODE_META[preview.mode];
+
+  async function useKey() {
+    setBusy(true);
+    setKeyError(null);
+    try {
+      await api.reclaim(key);
+    } catch (e) {
+      setKeyError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit() {
     setBusy(true);
@@ -158,6 +176,40 @@ function JoinForm({ api, code, preview }: { api: RoomApi<unknown>; code: string;
           </button>
         </form>
       )}
+      <div className="w-full rounded-xl bg-white p-3 text-left text-sm shadow-sm">
+        {!showKey ? (
+          <button onClick={() => setShowKey(true)} className="w-full text-left font-semibold text-blue-700">
+            🔑 Đã vào phòng này trên máy / trình duyệt khác? Dùng mã giữ chỗ
+          </button>
+        ) : (
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void useKey();
+            }}
+          >
+            <label htmlFor="seat-key" className="font-semibold">
+              Mã giữ chỗ
+            </label>
+            <p className="text-slate-500">Lấy lại đúng chỗ cũ: tên, điểm, lượt chơi, cả quyền chủ phòng nếu bạn đang là chủ.</p>
+            <input
+              id="seat-key"
+              value={key}
+              onChange={(e) => setKey(e.target.value.toUpperCase())}
+              maxLength={20}
+              autoCapitalize="characters"
+              autoComplete="off"
+              placeholder="XXXXX-XXXXX"
+              className="h-12 rounded-xl border border-slate-300 bg-white px-4 font-mono text-lg tracking-widest"
+            />
+            {keyError && <p className="font-semibold text-red-600">{keyError}</p>}
+            <button disabled={busy || key.replace(/[^A-Z0-9]/gi, "").length < 10} className="h-12 rounded-xl bg-blue-600 font-bold text-white disabled:opacity-50">
+              Lấy lại chỗ của tôi
+            </button>
+          </form>
+        )}
+      </div>
       <HomeLink />
     </Centered>
   );
@@ -257,6 +309,70 @@ function InviteBox({ code }: { code: string }) {
   );
 }
 
+/** Mã giữ chỗ của máy này: đổi máy / đổi trình duyệt thì nhập mã để lấy lại đúng chỗ. */
+function SeatKeyBox({ code, isHost }: { code: string; isHost: boolean }) {
+  const [key, setKey] = useState<string | null>(null);
+  const [show, setShow] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setKey(onlineMemory.seatKey(code)), [code]);
+
+  async function create() {
+    setBusy(true);
+    setError(null);
+    try {
+      setKey((await onlineApi.newSeatKey(code)).key);
+      setShow(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+      <div className="font-semibold">🔑 Mã giữ chỗ của bạn</div>
+      <p className="mt-1 text-slate-600">
+        Đổi máy, mở link bằng trình duyệt khác hay lỡ xoá lịch sử thì nhập mã này để lấy lại đúng chỗ của bạn
+        {isHost ? ", kể cả quyền chủ phòng" : ""}. Chụp màn hình lưu lại, <b>đừng gửi cho ai</b>.
+      </p>
+      {key ? (
+        <div className="mt-2 flex items-center gap-2">
+          <button onClick={() => setShow((v) => !v)} className="h-11 flex-1 rounded-lg bg-white font-mono text-lg font-bold tracking-widest shadow-sm">
+            {show ? key : "•••••-•••••  (bấm để xem)"}
+          </button>
+          <button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(key);
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1500);
+              } catch {
+                setShow(true);
+              }
+            }}
+            className="h-11 rounded-lg bg-white px-3 font-semibold shadow-sm"
+          >
+            {copied ? "✓" : "⧉ Chép"}
+          </button>
+        </div>
+      ) : (
+        <button disabled={busy} onClick={() => void create()} className="mt-2 h-11 w-full rounded-lg bg-white font-semibold shadow-sm disabled:opacity-50">
+          {busy ? "Đang tạo…" : "Tạo mã giữ chỗ cho máy này"}
+        </button>
+      )}
+      {key && (
+        <button disabled={busy} onClick={() => void create()} className="mt-1 text-xs text-slate-500 underline disabled:opacity-50">
+          Tạo mã mới (mã cũ hết hiệu lực)
+        </button>
+      )}
+      {error && <p className="mt-1 font-semibold text-red-600">{error}</p>}
+    </div>
+  );
+}
+
 function PeopleList({ api, room, onClose }: { api: RoomApi<unknown>; room: RoomSnapshot<unknown>; onClose: () => void }) {
   const router = useRouter();
   const amHost = room.hostId === room.me;
@@ -299,6 +415,7 @@ function PeopleList({ api, room, onClose }: { api: RoomApi<unknown>; room: RoomS
           );
         })}
       </ul>
+      <SeatKeyBox code={room.code} isHost={room.hostId === room.me} />
       <p className="text-xs text-slate-500">Phòng tự xoá sau 2 ngày không có ai chơi.</p>
       <button onClick={() => setLeaving(true)} className="h-12 rounded-xl bg-slate-100 font-semibold text-red-600">
         🚪 Rời phòng
@@ -347,6 +464,16 @@ function HostClaimBar({ api, room }: { api: RoomApi<unknown>; room: RoomSnapshot
     return () => window.clearInterval(id);
   }, []);
   if (room.hostId === room.me) return null;
+  if (room.ownerId === room.me) {
+    return (
+      <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-amber-100 px-3 py-1.5 text-sm text-amber-900">
+        <span>Bạn là người tạo phòng.</span>
+        <button onClick={() => void api.act("reclaimHost").catch(() => {})} className="rounded-lg bg-amber-500 px-3 py-1 font-semibold text-white">
+          👑 Lấy lại quyền chủ phòng
+        </button>
+      </div>
+    );
+  }
   const now = Date.now() + api.offset;
   const host = room.players.find((p) => p.id === room.hostId);
   const hostGone = !host || (!api.presence.online.has(host.id) && now - host.lastSeenAt > HOST_TIMEOUT_MS);

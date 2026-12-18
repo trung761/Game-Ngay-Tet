@@ -24,6 +24,8 @@ export type RoomSnapshot<G = unknown> = {
   code: string;
   mode: Mode;
   hostId: string;
+  /** Người tạo phòng: luôn lấy lại được quyền chủ phòng. */
+  ownerId: string;
   version: number;
   me: string;
   players: OnlinePlayer[];

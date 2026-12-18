@@ -197,6 +197,42 @@ describe("migration", () => {
     expect(await seen(U3)).toBe(0);
   });
 
+  it("mã giữ chỗ: chuyển cả chỗ ngồi (kể cả quyền chủ phòng) sang máy mới", async () => {
+    const U4 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const U5 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    await db.exec(`
+      insert into public.player_keys (room_id, user_id, key_hash) values ('${ROOM}', '${U1}', 'hash-u1'), ('${ROOM}', '${U2}', 'hash-u2');
+      insert into public.events (room_id, user_id, type, payload) values ('${ROOM}', '${U1}', 'test', '{"by": "${U1}", "list": ["${U1}", "${U2}"]}');
+      update public.rooms set state = '{"turn": "${U1}"}', owner_id = host_id where id = '${ROOM}';
+    `);
+    const call = async (hash: string, uid: string) =>
+      (await db.query<{ old: string | null }>(`select public.reclaim_seat($1, $2, $3) as old`, [ROOM, hash, uid])).rows[0].old;
+
+    expect(await call("sai-ma", U4)).toBeNull();
+    await expect(call("hash-u1", U2)).rejects.toThrow(/already_member/); // đã ở trong phòng thì không chiếm chỗ người khác
+    expect(await call("hash-u1", U4)).toBe(U1);
+
+    const room = (await db.query<{ host_id: string; owner_id: string; state: { turn: string } }>(`select host_id, owner_id, state from public.rooms where id = '${ROOM}'`)).rows[0];
+    expect(room.host_id).toBe(U4);
+    expect(room.owner_id).toBe(U4);
+    expect(room.state.turn).toBe(U4);
+    const players = (await db.query<{ user_id: string }>(`select user_id from public.room_players where room_id = '${ROOM}' order by seat`)).rows.map((r) => r.user_id);
+    expect(players).toEqual([U4, U2]);
+    const ev = (await db.query<{ user_id: string; payload: { by: string; list: string[] } }>(`select user_id, payload from public.events where type = 'test'`)).rows[0];
+    expect(ev.user_id).toBe(U4);
+    expect(ev.payload).toEqual({ by: U4, list: [U4, U2] });
+    // Mã vẫn dùng được tiếp (chuyển lần nữa), người khác không bị ảnh hưởng.
+    expect(await call("hash-u1", U5)).toBe(U4);
+    expect((await asUser(U5, `select * from public.rooms`)).length).toBe(1);
+    expect((await asUser(U4, `select * from public.rooms`)).length).toBe(0);
+    // Người đã bị mời ra / rời phòng thì mã hết tác dụng.
+    await db.exec(`delete from public.room_players where room_id = '${ROOM}' and user_id = '${U2}'`);
+    expect(await call("hash-u2", U4)).toBeNull();
+    // Máy người chơi không đọc được bảng mã, không gọi được hàm.
+    await expect(asUser(U2, `select * from public.player_keys`)).rejects.toThrow();
+    await expect(asUser(U2, `select public.reclaim_seat('${ROOM}', 'hash-u2', '${U4}')`)).rejects.toThrow();
+  });
+
   it("dọn phòng quá hạn (xoá kèm mọi dữ liệu con)", async () => {
     await db.exec(`update public.rooms set expires_at = now() - interval '1 minute' where id = '${ROOM}'`);
     const n = (await db.query<{ n: number }>(`select public.cleanup_expired_rooms() as n`)).rows[0].n;

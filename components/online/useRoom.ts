@@ -28,6 +28,8 @@ export type RoomApi<G> = {
   setToast: (t: string | null) => void;
   refresh: () => void;
   join: (name: string) => Promise<void>;
+  /** Nhập mã giữ chỗ để lấy lại chỗ cũ. */
+  reclaim: (key: string) => Promise<void>;
   /** Gửi một thao tác. guard = true: chỉ thành công nếu không ai cập nhật xen vào. */
   act: (type: string, input?: unknown, opts?: { guard?: boolean; quiet?: boolean }) => Promise<unknown>;
   setActivity: (text: string | null) => void;
@@ -47,6 +49,8 @@ export function useRoom<G>(code: string): RoomApi<G> {
   const activityRef = useRef<string | null>(null);
   const loading = useRef<Promise<void> | null>(null);
   const again = useRef(false);
+
+  const triedKey = useRef(false);
 
   const load = useCallback(async () => {
     // Một lần tải tại một thời điểm; có tín hiệu mới trong lúc tải thì tải thêm một lần nữa.
@@ -76,7 +80,21 @@ export function useRoom<G>(code: string): RoomApi<G> {
               setRoom(null);
               setStatus({ kind: "removed" });
               onlineMemory.setLastRoom(null);
-            } else setStatus({ kind: "join", preview: res.preview });
+            } else {
+              // Máy này có mã giữ chỗ của phòng (vd. đăng nhập lại, đổi danh tính): tự lấy lại chỗ cũ.
+              const key = onlineMemory.seatKey(code);
+              if (key && !triedKey.current) {
+                triedKey.current = true;
+                try {
+                  await onlineApi.reclaim(code, key);
+                  again.current = true;
+                  continue;
+                } catch {
+                  onlineMemory.setSeatKey(code, null);
+                }
+              }
+              setStatus({ kind: "join", preview: res.preview });
+            }
           }
         } catch (e) {
           const err = e as ApiError;
@@ -190,6 +208,15 @@ export function useRoom<G>(code: string): RoomApi<G> {
     [code, load],
   );
 
+  const reclaim = useCallback(
+    async (key: string) => {
+      await onlineApi.reclaim(code, key);
+      onlineMemory.setSeatKey(code, key.trim().toUpperCase());
+      await load();
+    },
+    [code, load],
+  );
+
   const act = useCallback(
     async (type: string, input: unknown = {}, opts: { guard?: boolean; quiet?: boolean } = {}) => {
       try {
@@ -222,6 +249,7 @@ export function useRoom<G>(code: string): RoomApi<G> {
     setToast,
     refresh: () => void load(),
     join,
+    reclaim,
     act,
     setActivity,
   };

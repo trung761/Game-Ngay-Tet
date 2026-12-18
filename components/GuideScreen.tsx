@@ -67,9 +67,9 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
           bằng đúng số đó. Một ván có thể có nhiều tác động.
         </p>
         <Example>
-          Ví dụ 4 người: Tín về hạng 4 (<Neg>−10</Neg>), Trung về hạng 1 (<Pos>+10</Pos>). Trong ván có <b>Tác động A (5 điểm)</b>: Tín
-          được cộng, Trung bị trừ.
-          <br />→ Tín: −10 + 5 = <Neg>−5</Neg> · Trung: +10 − 5 = <Pos>+5</Pos>
+          Ví dụ 4 người A, B, C, D: A về hạng 4 (<Neg>−10</Neg>), B về hạng 1 (<Pos>+10</Pos>). Trong ván có <b>Tác động X (5 điểm)</b>: A
+          được cộng, B bị trừ.
+          <br />→ A: −10 + 5 = <Neg>−5</Neg> · B: +10 − 5 = <Pos>+5</Pos>
         </Example>
       </Section>
 

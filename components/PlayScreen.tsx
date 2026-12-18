@@ -70,9 +70,9 @@ export function PlayScreen({
       </section>
 
       {/* Luật & hướng dẫn */}
-      <details className="group rounded-2xl bg-white shadow-sm" open={rounds.length === 0 && !!state.guide.trim()}>
+      <details className="group rounded-2xl bg-white shadow-sm">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between px-3 font-semibold [&::-webkit-details-marker]:hidden">
-          <span>📖 Luật &amp; hướng dẫn</span>
+          <span>📋 Luật đang dùng</span>
           <span className="text-slate-400 transition group-open:rotate-180">▾</span>
         </summary>
         <div className="border-t border-slate-100 px-3 pb-3 pt-2 text-sm">
@@ -86,16 +86,6 @@ export function PlayScreen({
           {state.impactTypes.length > 0 && (
             <p className="mb-2 text-slate-600">
               ⚡ {state.impactTypes.map((t) => `${t.name} ${t.points} điểm`).join(" · ")}
-            </p>
-          )}
-          {state.guide.trim() ? (
-            <p className="whitespace-pre-wrap rounded-lg bg-amber-50 p-2.5 leading-relaxed text-slate-800">{state.guide}</p>
-          ) : (
-            <p className="text-slate-500">
-              Chưa có hướng dẫn.{" "}
-              <button onClick={onGoSetup} className="font-semibold text-blue-600 underline">
-                Ghi hướng dẫn ở màn Luật
-              </button>
             </p>
           )}
         </div>

@@ -41,8 +41,6 @@ export type HistoryEntry = {
 export type AppState = {
   version: number;
   gameName: string;
-  /** Hướng dẫn / luật chơi riêng của nhóm (chữ tự do). */
-  guide: string;
   players: Player[];
   rankPoints: number[];
   impactTypes: ImpactType[];

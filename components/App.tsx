@@ -7,13 +7,15 @@ import { withHistory } from "@/lib/session";
 import { PlayScreen } from "./PlayScreen";
 import { SetupScreen, type SetupData } from "./SetupScreen";
 import { HistoryScreen } from "./HistoryScreen";
+import { GuideScreen } from "./GuideScreen";
 
-type Tab = "play" | "setup" | "history";
+type Tab = "play" | "setup" | "history" | "guide";
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "play", label: "Chơi", icon: "🎲" },
   { id: "setup", label: "Luật", icon: "⚙️" },
   { id: "history", label: "Lịch sử", icon: "📜" },
+  { id: "guide", label: "Hướng dẫn", icon: "❓" },
 ];
 
 export default function App() {
@@ -24,7 +26,8 @@ export default function App() {
   useEffect(() => {
     const s = loadState();
     setState(s);
-    if (s.players.length < 2) setTab("setup");
+    // Lần đầu mở app (chưa có người chơi) thì cho xem hướng dẫn trước.
+    if (s.players.length < 2) setTab(s.history.length === 0 ? "guide" : "setup");
   }, []);
 
   useEffect(() => {
@@ -90,10 +93,11 @@ export default function App() {
             }}
           />
         )}
+        {tab === "guide" && <GuideScreen onGoSetup={() => goTab("setup")} onGoPlay={() => goTab("play")} />}
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur">
-        <div className="mx-auto grid max-w-md grid-cols-3">
+        <div className="mx-auto grid max-w-md grid-cols-4">
           {TABS.map((t) => (
             <button
               key={t.id}

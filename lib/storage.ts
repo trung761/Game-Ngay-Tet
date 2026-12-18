@@ -2,7 +2,6 @@ import { defaultRankPoints } from "./scoring";
 import type { AppState, HistoryEntry, ImpactType, Player, Round } from "./types";
 import { PLAYER_COLORS } from "./colors";
 
-export const MAX_GUIDE_LENGTH = 3000;
 export const STORAGE_KEY = "tinh-diem-tro-choi";
 export const CURRENT_VERSION = 2;
 
@@ -10,7 +9,6 @@ export function initialState(): AppState {
   return {
     version: CURRENT_VERSION,
     gameName: "ABC",
-    guide: "",
     players: [],
     rankPoints: [],
     impactTypes: [
@@ -35,8 +33,8 @@ const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFi
 const migrations: Record<number, (d: AnyObj) => AnyObj> = {
   // 0: dữ liệu không có trường version (bản thử nghiệm) → coi như version 1.
   0: (d) => ({ ...d, version: 1 }),
-  // 1 → 2: thêm ô hướng dẫn / luật chơi.
-  1: (d) => ({ ...d, version: 2, guide: typeof d.guide === "string" ? d.guide : "" }),
+  // 1 → 2: không đổi cấu trúc (bản 2 từng có trường `guide`, nay đã bỏ; trường thừa bị lược khi đọc).
+  1: (d) => ({ ...d, version: 2 }),
 };
 
 /** Đọc dữ liệu bất kỳ (localStorage hoặc file JSON), nâng cấp và làm sạch. Ném lỗi nếu không đọc được. */
@@ -115,7 +113,6 @@ function sanitize(d: AnyObj): AppState {
   return {
     version: CURRENT_VERSION,
     gameName: str(d.gameName, base.gameName),
-    guide: str(d.guide).slice(0, MAX_GUIDE_LENGTH),
     players,
     rankPoints,
     impactTypes,

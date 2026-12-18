@@ -11,7 +11,6 @@ Tổng điểm mỗi ván luôn bằng 0: ai được bao nhiêu thì người k
 
 **Luật (Thiết lập)**
 - Tên trò chơi, hiện ở tiêu đề: "Trò ABC: đã chơi X ván".
-- **Hướng dẫn / luật chơi**: ô ghi chữ tự do. Mỗi nơi chơi một kiểu, nên nhóm ghi lại cách chơi của mình (ai được hạng cao, mỗi tác động là gì...) để mọi người thống nhất. Hướng dẫn hiện ở màn Chơi (mục "📖 Luật & hướng dẫn") và gửi được vào nhóm chat.
 - 2–10 người chơi: thêm, xoá, đổi tên, giữ ⠿ để kéo đổi thứ tự. Không cho trùng tên hay tên rỗng. Mỗi người một màu riêng.
 - Bảng điểm theo hạng tự sinh theo số người N (k = ⌊N/2⌋, hạng r ≤ k được 5 × (k − r + 1), các hạng cuối bị trừ đối xứng, N lẻ thì hạng giữa 0). Sửa tay được, có dòng Tổng (khác 0 thì báo đỏ, không cho lưu), có nút "Về mặc định". Nút ± để đổi dấu vì bàn phím số trên iPhone không có dấu trừ.
 - Danh sách tác động (tên + số điểm dương), tối đa 20.
@@ -23,8 +22,12 @@ Tổng điểm mỗi ván luôn bằng 0: ai được bao nhiêu thì người k
 - Tác động: chọn loại, người được cộng, người bị trừ. Một ván có thể có nhiều tác động.
 - Chỉ lưu được ván khi đủ hạng, không trùng hạng, tác động đủ thông tin. Lỗi hiện rõ ràng.
 - Danh sách ván (mới nhất ở trên): sửa hoặc xoá, các ván được đánh số lại tự động.
-- **Chia sẻ**: tab "Kết quả" tạo đoạn chữ tổng kết điểm và hạng; tab "Luật chơi" gồm điểm theo hạng, các tác động và hướng dẫn. Copy hoặc gửi vào nhóm chat.
+- **Chia sẻ**: tab "Kết quả" tạo đoạn chữ tổng kết điểm và hạng; tab "Luật chơi" gồm điểm theo hạng và các tác động. Copy hoặc gửi vào nhóm chat.
 - **Xoá hết ván** (giữ người chơi và luật) và **Buổi mới** (xoá ván, chọn lại người chơi). Cả hai đều hỏi xác nhận và cho lưu vào lịch sử trước.
+
+**Hướng dẫn sử dụng** (tab ❓)
+- Hướng dẫn có sẵn trong app để ai cầm máy cũng dùng giống nhau: bắt đầu nhanh, cách tính điểm (có ví dụ), thiết lập, nhập ván, bảng tổng, chia sẻ/xoá/buổi mới, lịch sử/sao lưu, mẹo thêm vào màn hình chính.
+- Lần đầu mở app sẽ hiện tab này trước.
 
 **Lịch sử**
 - Xem các buổi đã lưu: ngày giờ, tên trò, số ván, tổng điểm cuối và hạng của từng người.
@@ -34,7 +37,7 @@ Tổng điểm mỗi ván luôn bằng 0: ai được bao nhiêu thì người k
 
 ```
 app/                 layout + trang chính
-components/          App (thanh tab), PlayScreen, SetupScreen, HistoryScreen, RoundEditor, Modal
+components/          App (thanh tab), PlayScreen, SetupScreen, HistoryScreen, GuideScreen, RoundEditor, Modal
 lib/scoring.ts       hàm thuần: bảng điểm mặc định, kiểm tra ván, tính điểm ván, tổng, xếp hạng
 lib/storage.ts       đọc/ghi localStorage, có trường version và bước migrate
 lib/session.ts       lưu lịch sử, tạo đoạn chữ chia sẻ
@@ -53,7 +56,7 @@ Dữ liệu lưu dưới khoá `tinh-diem-tro-choi` có trường `version`. Khi
 
 File JSON xuất ra cũng đi qua cùng bước migrate khi nhập lại.
 
-Các version hiện có: 1 (bản đầu tiên), 2 (thêm trường `guide` cho hướng dẫn).
+Các version hiện có: 1 (bản đầu tiên), 2 (cùng cấu trúc với 1; bản 2 từng có trường `guide`, nay đã bỏ và được lược khi đọc).
 
 ## Chạy ở máy
 

@@ -35,7 +35,6 @@ export function buildRulesText(state: AppState): string {
     lines.push("", "Tác động (người được cộng bao nhiêu thì người bị trừ bấy nhiêu):");
     state.impactTypes.forEach((t) => lines.push(`• ${t.name}: ${t.points} điểm`));
   }
-  if (state.guide.trim()) lines.push("", "Hướng dẫn:", state.guide.trim());
   return lines.join("\n");
 }
 

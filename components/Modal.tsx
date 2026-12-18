@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export type ModalAction = {
   label: string;
@@ -42,8 +43,10 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  // Gắn thẳng vào <body>: nếu nằm trong phần tử có blur/transform (như thanh trên cùng),
+  // "fixed" sẽ bám theo phần tử đó thay vì cả màn hình và hộp thoại bị lệch, bị cắt.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
@@ -76,7 +79,8 @@ export function Modal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

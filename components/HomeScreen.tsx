@@ -24,7 +24,22 @@ export function HomeScreen({ state, onLocal, onGuide }: { state: AppState; onLoc
   const [joinOpen, setJoinOpen] = useState(false);
   const [lastRoom, setLastRoom] = useState<string | null>(null);
 
-  useEffect(() => setLastRoom(onlineMemory.lastRoom()), []);
+  useEffect(() => {
+    // Chỉ hiện thẻ "đang ở phòng" khi phòng còn tồn tại và mình còn trong đó.
+    if (!ONLINE_ENABLED || !onlineMemory.lastRoom()) return;
+    let cancelled = false;
+    onlineApi
+      .myRoom()
+      .then(({ room }) => {
+        if (cancelled) return;
+        onlineMemory.setLastRoom(room?.code ?? null);
+        setLastRoom(room?.code ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="flex flex-col gap-4">

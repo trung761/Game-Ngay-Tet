@@ -25,6 +25,7 @@ grant usage on schema realtime to anon, authenticated;
 grant select, insert on realtime.messages to anon, authenticated;
 grant usage on sequence realtime.messages_id_seq to anon, authenticated;
 grant execute on function realtime.topic() to anon, authenticated;
+alter table realtime.messages enable row level security;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 `;
 

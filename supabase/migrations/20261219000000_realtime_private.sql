@@ -27,7 +27,7 @@ $$;
 revoke all on function public.is_room_member_by_code(text) from public, anon;
 grant execute on function public.is_room_member_by_code(text) to authenticated;
 
-alter table realtime.messages enable row level security;
+-- realtime.messages đã bật RLS sẵn (Supabase quản lý bảng này, không cần và không được ALTER).
 
 -- Vào kênh và nhận tin: chỉ thành viên của đúng phòng đó.
 drop policy if exists "room members join room channel" on realtime.messages;

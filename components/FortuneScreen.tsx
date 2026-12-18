@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppState, FortuneDraw, FortuneState, Player } from "@/lib/types";
 import { FORTUNE_RANKS, type Fortune, type FortuneRank } from "@/lib/fortune-types";
-import { findFortune, fortunePool, pickFortune, rerollFortune, shareText, speechText, stickNumber, TROI_CHO } from "@/lib/fortune";
+import { findFortune, fortunePool, pickFortune, rerollFortune, shareText, stickNumber, TROI_CHO } from "@/lib/fortune";
 import { canvasToBlob, renderCollage, renderStory } from "@/lib/fortune-image";
 import { newId } from "@/lib/id";
 import { knock, unlockAudio, vibrate } from "@/lib/sound";
 import { Modal } from "./Modal";
+import { SPEEDS, onVoicesChanged, speakParts, speechParts, speechPrefs, speechSupported, stopSpeaking, vietnameseVoices } from "@/lib/speech";
 
 const ME: Player = { id: "me", name: "Bạn", color: "#dc2626" };
 
@@ -389,30 +390,54 @@ export function FortuneActions({
   const [speaking, setSpeaking] = useState(false);
   const [confirmReroll, setConfirmReroll] = useState(false);
   const [copied, setCopied] = useState(false);
-  const ttsOk = typeof window !== "undefined" && "speechSynthesis" in window;
+  const [ttsOk, setTtsOk] = useState(false);
+  const [rate, setRate] = useState(1.25);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceName, setVoiceName] = useState<string | null>(null);
 
-  useEffect(() => () => {
-    if (ttsOk) window.speechSynthesis.cancel();
-  }, [ttsOk]);
+  useEffect(() => {
+    if (!speechSupported()) return;
+    setTtsOk(true);
+    setRate(speechPrefs.rate());
+    setVoiceName(speechPrefs.voice());
+    const refresh = () => setVoices(vietnameseVoices());
+    refresh();
+    const off = onVoicesChanged(refresh);
+    return () => {
+      off();
+      stopSpeaking();
+    };
+  }, []);
 
-  function speak() {
+  // Đổi quẻ khác thì dừng đọc quẻ cũ.
+  useEffect(() => {
+    stopSpeaking();
+    setSpeaking(false);
+  }, [fortune.id]);
+
+  function speak(r = rate, v = voiceName) {
     if (!ttsOk) return;
-    const synth = window.speechSynthesis;
-    if (speaking) {
-      synth.cancel();
-      setSpeaking(false);
-      return;
-    }
-    const u = new SpeechSynthesisUtterance(speechText(fortune, name));
-    u.lang = "vi-VN";
-    u.rate = 0.95;
-    const vi = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith("vi"));
-    if (vi) u.voice = vi;
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
-    synth.cancel();
-    synth.speak(u);
     setSpeaking(true);
+    speakParts(speechParts(fortune, name), { rate: r, voiceName: v, onEnd: () => setSpeaking(false) });
+  }
+
+  function toggle() {
+    if (speaking) {
+      stopSpeaking();
+      setSpeaking(false);
+    } else speak();
+  }
+
+  function changeRate(r: number) {
+    setRate(r);
+    speechPrefs.setRate(r);
+    if (speaking) speak(r);
+  }
+
+  function changeVoice(v: string) {
+    setVoiceName(v);
+    speechPrefs.setVoice(v);
+    if (speaking) speak(rate, v);
   }
 
   async function copy() {
@@ -429,9 +454,41 @@ export function FortuneActions({
   return (
     <section className="grid grid-cols-2 gap-2">
       {ttsOk && (
-        <button onClick={speak} className={`${b} col-span-2 h-14 bg-red-600 text-base text-white`}>
-          {speaking ? "⏹ Dừng đọc" : "🔊 Đọc to quẻ cho cả nhóm"}
-        </button>
+        <div className="col-span-2 flex flex-col gap-2">
+          <button onClick={toggle} className={`${b} h-14 bg-red-600 text-base text-white`}>
+            {speaking ? "⏹ Dừng đọc" : "🔊 Đọc to quẻ cho cả nhóm"}
+          </button>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="shrink-0 text-slate-500">Tốc độ</span>
+            <div className="flex flex-1 gap-1">
+              {SPEEDS.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => changeRate(s)}
+                  className={`h-9 flex-1 rounded-lg font-semibold ${rate === s ? "bg-red-600 text-white" : "bg-white text-slate-700 shadow-sm"}`}
+                >
+                  {s === 1 ? "1×" : `${s}×`}
+                </button>
+              ))}
+            </div>
+          </div>
+          {voices.length > 1 && (
+            <label className="flex items-center gap-2 text-sm">
+              <span className="shrink-0 text-slate-500">Giọng</span>
+              <select
+                value={voices.some((v) => v.name === voiceName) ? (voiceName ?? "") : voices[0].name}
+                onChange={(e) => changeVoice(e.target.value)}
+                className="h-9 min-w-0 flex-1 rounded-lg bg-white px-2 shadow-sm"
+              >
+                {voices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.name.replace(/^Microsoft\s+|\s*\(.*\)$/g, "").replace(/ Online$/, "")}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
       )}
       <button onClick={onStory} className={`${b} bg-white shadow-sm`}>
         📸 Ảnh story

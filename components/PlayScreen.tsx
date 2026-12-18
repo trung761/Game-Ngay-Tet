@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { AppState, Round } from "@/lib/types";
 import { computeRoundScores, computeStandings, formatPoints } from "@/lib/scoring";
-import { buildShareText, formatDateTime } from "@/lib/session";
+import { buildRulesText, buildShareText, formatDateTime } from "@/lib/session";
 import { RoundEditor } from "./RoundEditor";
 import { ClearDialog, Modal } from "./Modal";
 import { ColorDot, PlayerName, pointsClass } from "./PlayerChip";
@@ -69,6 +69,38 @@ export function PlayScreen({
         ))}
       </section>
 
+      {/* Luật & hướng dẫn */}
+      <details className="group rounded-2xl bg-white shadow-sm" open={rounds.length === 0 && !!state.guide.trim()}>
+        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between px-3 font-semibold [&::-webkit-details-marker]:hidden">
+          <span>📖 Luật &amp; hướng dẫn</span>
+          <span className="text-slate-400 transition group-open:rotate-180">▾</span>
+        </summary>
+        <div className="border-t border-slate-100 px-3 pb-3 pt-2 text-sm">
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {state.rankPoints.map((p, i) => (
+              <span key={i} className={`rounded-lg bg-slate-100 px-2 py-1 font-semibold tabular-nums ${pointsClass(p)}`}>
+                H{i + 1}: {formatPoints(p)}
+              </span>
+            ))}
+          </div>
+          {state.impactTypes.length > 0 && (
+            <p className="mb-2 text-slate-600">
+              ⚡ {state.impactTypes.map((t) => `${t.name} ${t.points} điểm`).join(" · ")}
+            </p>
+          )}
+          {state.guide.trim() ? (
+            <p className="whitespace-pre-wrap rounded-lg bg-amber-50 p-2.5 leading-relaxed text-slate-800">{state.guide}</p>
+          ) : (
+            <p className="text-slate-500">
+              Chưa có hướng dẫn.{" "}
+              <button onClick={onGoSetup} className="font-semibold text-blue-600 underline">
+                Ghi hướng dẫn ở màn Luật
+              </button>
+            </p>
+          )}
+        </div>
+      </details>
+
       {/* Nhập ván mới */}
       <section className="rounded-2xl bg-white p-3 shadow-sm">
         <h2 className="mb-3 text-lg font-bold">Ván {rounds.length + 1}</h2>
@@ -90,7 +122,7 @@ export function PlayScreen({
       {/* Hành động */}
       <section className="grid grid-cols-3 gap-2">
         <button onClick={() => setShareOpen(true)} className="h-14 rounded-xl bg-white text-sm font-semibold shadow-sm active:bg-slate-100">
-          📤 Chia sẻ<br />kết quả
+          📤 Chia sẻ<br />kết quả / luật
         </button>
         <button
           onClick={() => setDialog("clear")}
@@ -252,13 +284,30 @@ export function PlayScreen({
           setDialog(null);
         }}
       />
-      <ShareModal open={shareOpen} text={shareOpen ? buildShareText(state) : ""} onClose={() => setShareOpen(false)} />
+      <ShareModal
+        open={shareOpen}
+        resultText={shareOpen ? buildShareText(state) : ""}
+        rulesText={shareOpen ? buildRulesText(state) : ""}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   );
 }
 
-function ShareModal({ open, text, onClose }: { open: boolean; text: string; onClose: () => void }) {
+function ShareModal({
+  open,
+  resultText,
+  rulesText,
+  onClose,
+}: {
+  open: boolean;
+  resultText: string;
+  rulesText: string;
+  onClose: () => void;
+}) {
   const [copied, setCopied] = useState(false);
+  const [kind, setKind] = useState<"result" | "rules">("result");
+  const text = kind === "result" ? resultText : rulesText;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   async function copy() {
@@ -282,7 +331,23 @@ function ShareModal({ open, text, onClose }: { open: boolean; text: string; onCl
   ];
 
   return (
-    <Modal open={open} title="Chia sẻ kết quả" onClose={onClose} actions={actions}>
+    <Modal open={open} title="Chia sẻ" onClose={onClose} actions={actions}>
+      <div className="mb-2 grid grid-cols-2 rounded-lg bg-slate-100 p-0.5 text-sm">
+        {(
+          [
+            ["result", "Kết quả"],
+            ["rules", "Luật chơi"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setKind(k)}
+            className={`h-10 rounded-md ${kind === k ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <textarea
         id="share-text"
         readOnly

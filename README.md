@@ -11,6 +11,7 @@ Tổng điểm mỗi ván luôn bằng 0: ai được bao nhiêu thì người k
 
 **Luật (Thiết lập)**
 - Tên trò chơi, hiện ở tiêu đề: "Trò ABC: đã chơi X ván".
+- **Hướng dẫn / luật chơi**: ô ghi chữ tự do. Mỗi nơi chơi một kiểu, nên nhóm ghi lại cách chơi của mình (ai được hạng cao, mỗi tác động là gì...) để mọi người thống nhất. Hướng dẫn hiện ở màn Chơi (mục "📖 Luật & hướng dẫn") và gửi được vào nhóm chat.
 - 2–10 người chơi: thêm, xoá, đổi tên, giữ ⠿ để kéo đổi thứ tự. Không cho trùng tên hay tên rỗng. Mỗi người một màu riêng.
 - Bảng điểm theo hạng tự sinh theo số người N (k = ⌊N/2⌋, hạng r ≤ k được 5 × (k − r + 1), các hạng cuối bị trừ đối xứng, N lẻ thì hạng giữa 0). Sửa tay được, có dòng Tổng (khác 0 thì báo đỏ, không cho lưu), có nút "Về mặc định". Nút ± để đổi dấu vì bàn phím số trên iPhone không có dấu trừ.
 - Danh sách tác động (tên + số điểm dương), tối đa 20.
@@ -22,7 +23,7 @@ Tổng điểm mỗi ván luôn bằng 0: ai được bao nhiêu thì người k
 - Tác động: chọn loại, người được cộng, người bị trừ. Một ván có thể có nhiều tác động.
 - Chỉ lưu được ván khi đủ hạng, không trùng hạng, tác động đủ thông tin. Lỗi hiện rõ ràng.
 - Danh sách ván (mới nhất ở trên): sửa hoặc xoá, các ván được đánh số lại tự động.
-- **Chia sẻ kết quả**: tạo đoạn chữ tổng kết để copy hoặc gửi vào nhóm chat.
+- **Chia sẻ**: tab "Kết quả" tạo đoạn chữ tổng kết điểm và hạng; tab "Luật chơi" gồm điểm theo hạng, các tác động và hướng dẫn. Copy hoặc gửi vào nhóm chat.
 - **Xoá hết ván** (giữ người chơi và luật) và **Buổi mới** (xoá ván, chọn lại người chơi). Cả hai đều hỏi xác nhận và cho lưu vào lịch sử trước.
 
 **Lịch sử**
@@ -51,6 +52,8 @@ Dữ liệu lưu dưới khoá `tinh-diem-tro-choi` có trường `version`. Khi
 3. Thêm test trong `lib/storage.test.ts`.
 
 File JSON xuất ra cũng đi qua cùng bước migrate khi nhập lại.
+
+Các version hiện có: 1 (bản đầu tiên), 2 (thêm trường `guide` cho hướng dẫn).
 
 ## Chạy ở máy
 

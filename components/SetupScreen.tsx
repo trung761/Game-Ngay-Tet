@@ -14,9 +14,10 @@ import {
 } from "@/lib/scoring";
 import { pickColor } from "@/lib/colors";
 import { newId } from "@/lib/id";
+import { MAX_GUIDE_LENGTH } from "@/lib/storage";
 import { ClearDialog } from "./Modal";
 
-export type SetupData = Pick<AppState, "gameName" | "players" | "rankPoints" | "impactTypes">;
+export type SetupData = Pick<AppState, "gameName" | "guide" | "players" | "rankPoints" | "impactTypes">;
 
 type ImpactDraft = { id: string; name: string; points: string };
 
@@ -31,6 +32,7 @@ export function SetupScreen({
   onSave: (data: SetupData, opts: { clearRounds: boolean; saveHistory: boolean }) => void;
 }) {
   const [gameName, setGameName] = useState(state.gameName);
+  const [guide, setGuide] = useState(state.guide);
   const [players, setPlayers] = useState<Player[]>(() => state.players.map((p) => ({ ...p })));
   const [rankPts, setRankPts] = useState<string[]>(() => state.rankPoints.map(String));
   const [impacts, setImpacts] = useState<ImpactDraft[]>(() =>
@@ -104,6 +106,7 @@ export function SetupScreen({
 
   const data: SetupData = {
     gameName: gameName.trim(),
+    guide: guide.trim(),
     players: players.map((p) => ({ ...p, name: p.name.trim() })),
     rankPoints: parsedPts,
     impactTypes: impacts.map<ImpactType>((t) => ({ id: t.id, name: t.name.trim(), points: Number(t.points) })),
@@ -111,6 +114,7 @@ export function SetupScreen({
 
   const dirty = JSON.stringify(data) !== JSON.stringify({
     gameName: state.gameName,
+    guide: state.guide,
     players: state.players,
     rankPoints: state.rankPoints,
     impactTypes: state.impactTypes,
@@ -133,6 +137,30 @@ export function SetupScreen({
           Tên trò chơi
         </label>
         <input id="game-name" className={`${inputCls} w-full`} value={gameName} maxLength={40} onChange={(e) => setGameName(e.target.value)} placeholder="Ví dụ: ABC" />
+      </section>
+
+      {/* Hướng dẫn */}
+      <section className="rounded-2xl bg-white p-3 shadow-sm">
+        <div className="mb-1 flex items-baseline justify-between">
+          <label className="font-semibold" htmlFor="guide">
+            Hướng dẫn / luật chơi
+          </label>
+          <span className="text-xs text-slate-400">
+            {guide.length}/{MAX_GUIDE_LENGTH}
+          </span>
+        </div>
+        <p className="mb-2 text-sm text-slate-500">
+          Mỗi nơi chơi một kiểu. Ghi lại cách chơi của nhóm để mọi người thống nhất trước khi bắt đầu.
+        </p>
+        <textarea
+          id="guide"
+          rows={5}
+          maxLength={MAX_GUIDE_LENGTH}
+          value={guide}
+          onChange={(e) => setGuide(e.target.value)}
+          placeholder={"Ví dụ:\n- Ai về đích trước được hạng cao hơn.\n- Tác động A: khi chặn được người khác.\n- Người thua ván trước chia bài ván sau."}
+          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base leading-relaxed outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+        />
       </section>
 
       {/* Người chơi */}

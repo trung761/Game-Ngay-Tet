@@ -24,6 +24,21 @@ export function formatDateTime(ts: number): string {
   return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
+/** Đoạn chữ luật chơi: bảng điểm theo hạng, các tác động và hướng dẫn riêng của nhóm. */
+export function buildRulesText(state: AppState): string {
+  const lines = [`📖 Luật trò ${state.gameName} (${state.players.length} người)`];
+  if (state.rankPoints.length) {
+    lines.push("", "Điểm theo hạng:");
+    state.rankPoints.forEach((p, i) => lines.push(`• Hạng ${i + 1}: ${formatPoints(p)}`));
+  }
+  if (state.impactTypes.length) {
+    lines.push("", "Tác động (người được cộng bao nhiêu thì người bị trừ bấy nhiêu):");
+    state.impactTypes.forEach((t) => lines.push(`• ${t.name}: ${t.points} điểm`));
+  }
+  if (state.guide.trim()) lines.push("", "Hướng dẫn:", state.guide.trim());
+  return lines.join("\n");
+}
+
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 export function buildShareText(state: AppState, now = Date.now()): string {

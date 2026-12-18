@@ -198,6 +198,18 @@ const WISH_BIG = [
 
 export const WISHES = { all: WISH_ALL, small: WISH_SMALL, mid: WISH_MID, big: WISH_BIG };
 
+/** Mọi lời chúc theo một thứ tự cố định: máy chủ chỉ đọc câu theo số thứ tự này. */
+export const ALL_WISHES: string[] = [...WISH_ALL, ...WISH_SMALL, ...WISH_MID, ...WISH_BIG];
+export const wishIndex = (wish: string): number => ALL_WISHES.indexOf(wish);
+
+/** Câu đọc to khi mở bao. */
+export function lixiSpeech(amount: number, wish: string, name: string | null): { text: string; pitch: number; pauseAfter?: number }[] {
+  return [
+    { text: `${name ? `${name} nhận được` : "Bao lì xì"} ${spokenVnd(amount)}!`, pitch: 1.15, pauseAfter: 500 },
+    { text: wish, pitch: 1.05 },
+  ];
+}
+
 /** Chọn một lời chúc hợp với mệnh giá, tránh lặp lại câu vừa dùng. */
 export function pickWish(amount: number, rng: () => number = Math.random, avoid: string[] = []): string {
   const tier = amount >= 200_000 ? WISH_BIG : amount >= 50_000 ? WISH_MID : WISH_SMALL;

@@ -169,3 +169,8 @@ vercel --prod   # deploy bản chính thức
 **Mẹo trên điện thoại:** mở link Vercel bằng Safari (iPhone) hoặc Chrome (Android) và chọn "Thêm vào Màn hình chính" để dùng như một app.
 
 > Lưu ý: dữ liệu chơi một máy nằm trong trình duyệt của từng máy. Xoá dữ liệu trình duyệt hoặc dùng tab ẩn danh sẽ mất dữ liệu. Nên dùng **Xuất JSON** để sao lưu.
+
+## Giọng đọc Viettel AI (tuỳ chọn)
+
+- Thêm `VIETTEL_TTS_TOKEN` (lấy ở https://viettelai.vn/dashboard/token) vào `.env.local` và vào Environment Variables trên Vercel, rồi Redeploy. Không có token thì app dùng giọng có sẵn của điện thoại.
+- Máy chủ (`/api/tts`) chỉ đọc quẻ có sẵn hoặc lời chúc lì xì có sẵn cộng tên người (tối đa 20 ký tự), không nhận chữ tuỳ ý. Giới hạn 20 lần / 10 phút mỗi IP và `TTS_DAILY_LIMIT` (mặc định 200) lần mỗi ngày cho cả app. File MP3 được CDN lưu lại nên đọc lại cùng quẻ, cùng tên, cùng giọng không tốn thêm ký tự.

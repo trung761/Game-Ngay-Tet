@@ -18,7 +18,8 @@ import {
   remainingCount,
   sanitizeMoney,
   shortVnd,
-  spokenVnd,
+  lixiSpeech,
+  wishIndex,
   takeEnvelope,
   wheelSlots,
   DEFAULT_DENOMS,
@@ -26,7 +27,8 @@ import {
   type MoneyState,
 } from "@/lib/lixi-money";
 import { chime, rip, unlockAudio, vibrate } from "@/lib/sound";
-import { speakParts, speechPrefs, speechSupported, stopSpeaking } from "@/lib/speech";
+import { chosenCloudVoice, cloudTtsEnabled, speak, speechPrefs, speechSupported, stopSpeaking } from "@/lib/speech";
+import { lixiAudioUrl } from "@/lib/tts-voices";
 import { formatDateTime } from "@/lib/session";
 import { newId } from "@/lib/id";
 import { LixiWheel, type WheelSpin } from "./LixiWheel";
@@ -331,9 +333,19 @@ function MoneyReveal({
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
+  const [cloud, setCloud] = useState(false);
   useEffect(() => {
+    let alive = true;
     setCanSpeak(speechSupported());
-    return () => stopSpeaking();
+    cloudTtsEnabled().then((ok) => {
+      if (!alive || !ok) return;
+      setCloud(true);
+      setCanSpeak(true);
+    });
+    return () => {
+      alive = false;
+      stopSpeaking();
+    };
   }, []);
 
   function tear() {
@@ -353,13 +365,14 @@ function MoneyReveal({
       return;
     }
     setReading(true);
-    speakParts(
-      [
-        { text: `${result.name ? `${result.name} nhận được` : "Bao lì xì"} ${spokenVnd(result.amount)}!`, pitch: 1.15, pauseAfter: 500 },
-        { text: result.wish, pitch: 1.05 },
-      ],
-      { rate: speechPrefs.rate(), voiceName: speechPrefs.voice(), onEnd: () => setReading(false) },
-    );
+    const voice = chosenCloudVoice(speechPrefs.voice(), cloud);
+    speak({
+      parts: lixiSpeech(result.amount, result.wish, result.name),
+      audioUrl: voice ? lixiAudioUrl(result.amount, wishIndex(result.wish), result.name, voice) : null,
+      rate: speechPrefs.rate(),
+      voiceName: speechPrefs.voice(),
+      onEnd: () => setReading(false),
+    });
   }
 
   if (typeof document === "undefined") return null;

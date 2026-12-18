@@ -230,8 +230,9 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
             Không có quẻ xấu.
           </li>
           <li>
-            <b>🔊 Đọc to</b>: điện thoại đọc quẻ cho cả nhóm nghe (cần máy có giọng đọc tiếng Việt, thường có sẵn trên iPhone và
-            Android).
+            <b>🔊 Đọc to</b>: điện thoại đọc quẻ cho cả nhóm nghe. Chọn tốc độ 1× / 1,25× / 1,5×. Nếu app đã cài giọng Viettel AI thì ô{" "}
+            <b>Giọng</b> có thêm giọng miền Nam, Huế, Bắc (mặc định Diễm My, miền Nam); quẻ nội bộ và lúc mạng lỗi thì đọc bằng giọng có
+            sẵn của máy.
           </li>
           <li>
             <b>Không phục, xin lại</b>: mỗi người được xin lại 1 lần. Nhưng cẩn thận, có thể ra quẻ “Trời đã cho mà còn chê”.

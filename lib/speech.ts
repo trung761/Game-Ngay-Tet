@@ -1,7 +1,9 @@
 // Đọc to bằng giọng có sẵn trên máy (Web Speech API).
 // Đọc từng đoạn ngắn, có nghỉ giữa các đoạn và đổi cao độ / tốc độ theo đoạn,
 // nên nghe có ngữ điệu hơn đọc một mạch (và tránh lỗi Chrome tự cắt câu dài).
+// Có giọng Viettel AI (máy chủ cài token) thì phát file MP3 do máy chủ đọc; lỗi thì quay về giọng của máy.
 import type { Fortune } from "./fortune-types";
+import { CLOUD_PREFIX, DEFAULT_CLOUD_VOICE, isCloudVoice } from "./tts-voices";
 
 export type SpeechPart = { text: string; rate?: number; pitch?: number; pauseAfter?: number };
 
@@ -61,10 +63,94 @@ export const speechPrefs = {
 };
 
 let session = 0;
+let audio: HTMLAudioElement | null = null;
 
 export function stopSpeaking() {
   session++;
+  if (audio) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio = null;
+  }
   if (speechSupported()) window.speechSynthesis.cancel();
+}
+
+let cloudStatus: Promise<boolean> | null = null;
+
+/** Máy chủ có giọng Viettel không (hỏi một lần mỗi lần mở trang). */
+export function cloudTtsEnabled(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  cloudStatus ??= fetch("/api/tts", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : { enabled: false }))
+    .then((d: { enabled?: boolean }) => Boolean(d.enabled))
+    .catch(() => false);
+  return cloudStatus;
+}
+
+/**
+ * Giọng Viettel đang chọn (id), hoặc null nếu dùng giọng của máy.
+ * Chưa chọn gì mà máy chủ có giọng Viettel thì mặc định giọng miền Nam.
+ */
+export function chosenCloudVoice(pref: string | null, cloud: boolean): string | null {
+  if (!cloud) return null;
+  if (pref == null) return DEFAULT_CLOUD_VOICE;
+  if (!pref.startsWith(CLOUD_PREFIX)) return null;
+  const id = pref.slice(CLOUD_PREFIX.length);
+  return isCloudVoice(id) ? id : DEFAULT_CLOUD_VOICE;
+}
+
+/** Đổi tốc độ khi đang phát giọng Viettel (không phải đọc lại từ đầu). Trả false nếu không phát MP3. */
+export function setPlayingRate(rate: number): boolean {
+  if (!audio) return false;
+  audio.playbackRate = rate;
+  return true;
+}
+
+/**
+ * Đọc to: có `audioUrl` (giọng Viettel) thì phát file MP3 với tốc độ `rate`, giữ nguyên cao độ;
+ * tải lỗi / hết lượt / chưa cài thì đọc `parts` bằng giọng của máy.
+ */
+export function speak(opts: {
+  parts: SpeechPart[];
+  audioUrl: string | null;
+  rate: number;
+  voiceName?: string | null;
+  onEnd: () => void;
+  onPlaying?: () => void;
+}) {
+  stopSpeaking();
+  const my = session;
+  let fellBack = false;
+  const fallback = () => {
+    if (my !== session || fellBack) return;
+    fellBack = true;
+    audio = null;
+    if (speechSupported()) {
+      opts.onPlaying?.();
+      speakParts(opts.parts, { rate: opts.rate, voiceName: opts.voiceName, onEnd: opts.onEnd });
+    } else opts.onEnd();
+  };
+  if (!opts.audioUrl || typeof Audio === "undefined") return fallback();
+  const a = new Audio(opts.audioUrl);
+  audio = a;
+  a.preload = "auto";
+  a.defaultPlaybackRate = opts.rate;
+  a.playbackRate = opts.rate;
+  (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+  a.onplaying = () => {
+    if (my === session) opts.onPlaying?.();
+  };
+  a.onended = () => {
+    if (my !== session) return;
+    audio = null;
+    opts.onEnd();
+  };
+  a.onerror = fallback;
+  a.play().catch((e: unknown) => {
+    // Bị dừng chủ động thì thôi; lỗi khác (tải hỏng, trình duyệt chặn) thì đọc bằng giọng máy.
+    if (e instanceof DOMException && e.name === "AbortError") return;
+    fallback();
+  });
 }
 
 /** Đọc lần lượt các đoạn. Gọi stopSpeaking() để dừng. */

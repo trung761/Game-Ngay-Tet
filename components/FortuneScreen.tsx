@@ -8,7 +8,20 @@ import { canvasToBlob, renderCollage, renderStory } from "@/lib/fortune-image";
 import { newId } from "@/lib/id";
 import { knock, unlockAudio, vibrate } from "@/lib/sound";
 import { Modal } from "./Modal";
-import { SPEEDS, onVoicesChanged, speakParts, speechParts, speechPrefs, speechSupported, stopSpeaking, vietnameseVoices } from "@/lib/speech";
+import {
+  SPEEDS,
+  chosenCloudVoice,
+  cloudTtsEnabled,
+  onVoicesChanged,
+  setPlayingRate,
+  speak as speakAloud,
+  speechParts,
+  speechPrefs,
+  speechSupported,
+  stopSpeaking,
+  vietnameseVoices,
+} from "@/lib/speech";
+import { CLOUD_PREFIX, CLOUD_VOICES, cloudVoiceLabel, fortuneAudioUrl, isBuiltinFortuneId } from "@/lib/tts-voices";
 
 const ME: Player = { id: "me", name: "Bạn", color: "#dc2626" };
 
@@ -406,16 +419,30 @@ export function FortuneActions({
   const [rate, setRate] = useState(1.25);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceName, setVoiceName] = useState<string | null>(null);
+  const [cloud, setCloud] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!speechSupported()) return;
-    setTtsOk(true);
+    let alive = true;
     setRate(speechPrefs.rate());
     setVoiceName(speechPrefs.voice());
+    cloudTtsEnabled().then((ok) => {
+      if (!alive || !ok) return;
+      setCloud(true);
+      setTtsOk(true);
+    });
+    if (!speechSupported()) {
+      return () => {
+        alive = false;
+        stopSpeaking();
+      };
+    }
+    setTtsOk(true);
     const refresh = () => setVoices(vietnameseVoices());
     refresh();
     const off = onVoicesChanged(refresh);
     return () => {
+      alive = false;
       off();
       stopSpeaking();
     };
@@ -427,10 +454,26 @@ export function FortuneActions({
     setSpeaking(false);
   }, [fortune.id]);
 
+  const cloudVoice = chosenCloudVoice(voiceName, cloud);
+  const ttsDevice = typeof window !== "undefined" && speechSupported();
+
   function speak(r = rate, v = voiceName) {
     if (!ttsOk) return;
+    const cv = chosenCloudVoice(v, cloud);
+    const audioUrl = cv ? fortuneAudioUrl(fortune.id, name, cv) : null;
     setSpeaking(true);
-    speakParts(speechParts(fortune, name), { rate: r, voiceName: v, onEnd: () => setSpeaking(false) });
+    setLoading(Boolean(audioUrl));
+    speakAloud({
+      parts: speechParts(fortune, name),
+      audioUrl,
+      rate: r,
+      voiceName: v,
+      onPlaying: () => setLoading(false),
+      onEnd: () => {
+        setSpeaking(false);
+        setLoading(false);
+      },
+    });
   }
 
   function toggle() {
@@ -439,11 +482,15 @@ export function FortuneActions({
       setSpeaking(false);
     } else speak();
   }
+  // Đổi quẻ / dừng thì tắt chữ "đang tải".
+  useEffect(() => {
+    if (!speaking) setLoading(false);
+  }, [speaking]);
 
   function changeRate(r: number) {
     setRate(r);
     speechPrefs.setRate(r);
-    if (speaking) speak(r);
+    if (speaking && !setPlayingRate(r)) speak(r);
   }
 
   function changeVoice(v: string) {
@@ -468,7 +515,7 @@ export function FortuneActions({
       {ttsOk && (
         <div className="col-span-2 flex flex-col gap-2">
           <button onClick={toggle} className={`${b} h-14 bg-red-600 text-base text-white`}>
-            {speaking ? "⏹ Dừng đọc" : "🔊 Đọc to quẻ cho cả nhóm"}
+            {speaking ? (loading ? "⏳ Đang tải giọng… (bấm để dừng)" : "⏹ Dừng đọc") : "🔊 Đọc to quẻ cho cả nhóm"}
           </button>
           <div className="flex items-center gap-2 text-sm">
             <span className="shrink-0 text-slate-500">Tốc độ</span>
@@ -484,21 +531,44 @@ export function FortuneActions({
               ))}
             </div>
           </div>
-          {voices.length > 1 && (
+          {(cloud || voices.length > 1) && (
             <label className="flex items-center gap-2 text-sm">
               <span className="shrink-0 text-slate-500">Giọng</span>
               <select
-                value={voices.some((v) => v.name === voiceName) ? (voiceName ?? "") : voices[0].name}
+                value={
+                  cloudVoice
+                    ? CLOUD_PREFIX + cloudVoice
+                    : voices.some((v) => v.name === voiceName)
+                      ? (voiceName ?? "")
+                      : (voices[0]?.name ?? "device:")
+                }
                 onChange={(e) => changeVoice(e.target.value)}
                 className="h-9 min-w-0 flex-1 rounded-lg bg-white px-2 shadow-sm"
               >
-                {voices.map((v) => (
-                  <option key={v.name} value={v.name}>
-                    {v.name.replace(/^Microsoft\s+|\s*\(.*\)$/g, "").replace(/ Online$/, "")}
-                  </option>
-                ))}
+                {cloud && (
+                  <optgroup label="Giọng Viettel AI">
+                    {CLOUD_VOICES.map((v) => (
+                      <option key={v.id} value={CLOUD_PREFIX + v.id}>
+                        {cloudVoiceLabel(v)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {ttsDevice && (
+                  <optgroup label="Giọng có sẵn của máy">
+                    {voices.length === 0 && <option value="device:">Giọng mặc định của máy</option>}
+                    {voices.map((v) => (
+                      <option key={v.name} value={v.name}>
+                        {v.name.replace(/^Microsoft\s+|\s*\(.*\)$/g, "").replace(/ Online$/, "")}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </label>
+          )}
+          {cloudVoice && !isBuiltinFortuneId(fortune.id) && (
+            <p className="text-xs text-slate-500">Quẻ nội bộ đọc bằng giọng của máy (giọng Viettel chỉ đọc quẻ có sẵn).</p>
           )}
         </div>
       )}

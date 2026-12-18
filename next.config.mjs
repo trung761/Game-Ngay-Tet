@@ -44,7 +44,8 @@ const nextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       // API không bao giờ được cache (dữ liệu riêng của từng người).
-      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      // Trừ /api/tts: file đọc to chỉ phụ thuộc URL, route tự đặt Cache-Control để CDN lưu lại.
+      { source: "/api/:path((?!tts$).*)", headers: [{ key: "Cache-Control", value: "no-store" }] },
     ];
   },
 };

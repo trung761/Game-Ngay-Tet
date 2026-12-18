@@ -34,3 +34,83 @@ button {
     min-height: 100vh;
   }
 }
+
+/* ---------- Hiệu ứng cho Lì xì và Xin quẻ ---------- */
+@keyframes zoom-in-center {
+  0% { transform: scale(0.15) rotate(-12deg); opacity: 0; }
+  60% { transform: scale(1.08) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+.anim-zoom-in { animation: zoom-in-center 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+@keyframes wobble {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-4deg) scale(1.02); }
+  40% { transform: rotate(4deg) scale(1.04); }
+  60% { transform: rotate(-3deg) scale(1.03); }
+  80% { transform: rotate(3deg) scale(1.02); }
+}
+.anim-wobble { animation: wobble 0.5s ease-in-out infinite; }
+
+@keyframes sparkle {
+  0%, 100% { transform: scale(0.2) rotate(0); opacity: 0; }
+  50% { transform: scale(1.2) rotate(90deg); opacity: 1; }
+}
+.sparkle { position: absolute; pointer-events: none; animation: sparkle 1.2s ease-in-out infinite; }
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.gold-shimmer {
+  background-image: linear-gradient(110deg, #b8860b 0%, #ffd700 25%, #fff6c2 40%, #ffd700 55%, #b8860b 80%, #ffd700 100%);
+  background-size: 200% 100%;
+  animation: shimmer 2.2s linear infinite;
+}
+
+@keyframes float-up {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-140px) rotate(-18deg); opacity: 0; }
+}
+.anim-flap-off { animation: float-up 0.45s ease-in forwards; }
+
+@keyframes rise-in {
+  0% { transform: translateY(60px) scale(0.9); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.anim-rise-in { animation: rise-in 0.45s ease-out both; }
+
+@keyframes nudge-up {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.anim-nudge { animation: nudge-up 1.2s ease-in-out infinite; }
+
+.flip-scene { perspective: 1200px; }
+.flip-card { transform-style: preserve-3d; transition: transform 0.8s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+
+@keyframes shake-tube {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-9deg) translateX(-4px); }
+  75% { transform: rotate(9deg) translateX(4px); }
+}
+.anim-shake-tube { animation: shake-tube 0.18s linear infinite; }
+
+@keyframes stick-out {
+  0% { transform: translateY(0) rotate(0); }
+  60% { transform: translateY(-150px) rotate(-25deg); }
+  100% { transform: translateY(-120px) rotate(-90deg) translateX(-20px); }
+}
+.anim-stick-out { animation: stick-out 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+
+@keyframes unroll {
+  0% { clip-path: inset(0 0 100% 0); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+.anim-unroll { animation: unroll 1.2s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-zoom-in, .anim-wobble, .sparkle, .gold-shimmer, .anim-nudge, .anim-shake-tube { animation-duration: 0.01s; animation-iteration-count: 1; }
+}

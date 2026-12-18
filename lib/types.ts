@@ -1,3 +1,5 @@
+import type { Fortune } from "./fortune-types";
+
 export type Player = {
   id: string;
   name: string;
@@ -46,4 +48,54 @@ export type AppState = {
   impactTypes: ImpactType[];
   rounds: Round[];
   history: HistoryEntry[];
+  lixi: LixiState;
+  fortune: FortuneState;
+};
+
+// ---------- Vòng Quay Lì Xì ----------
+
+export type TreasureKind = "kimBai" | "nhanDoi" | "chuyenHoa";
+export type Treasures = Record<TreasureKind, number>;
+
+export type LixiLogEntry = {
+  id: string;
+  at: number;
+  playerId: string;
+  cardId: string;
+  /** Kết quả ngắn, ví dụ "Dùng Kim bài", "Thử thách: đạt". */
+  note: string;
+};
+
+export type LixiState = {
+  /** Vị trí người đang tới lượt trong danh sách người chơi. */
+  turn: number;
+  /** 1 = theo thứ tự danh sách, -1 = đảo chiều. */
+  direction: 1 | -1;
+  /** playerId -> số bảo vật đang giữ. */
+  treasures: Record<string, Treasures>;
+  /** Bật chế độ cả nhóm bấm 👍 / 👎 để chấm thử thách. */
+  voting: boolean;
+  sound: boolean;
+  log: LixiLogEntry[];
+};
+
+// ---------- Bốc Thăm Đầu Năm ----------
+
+export type FortuneDraw = {
+  id: string;
+  at: number;
+  /** playerId, hoặc "me" khi chưa có người chơi. */
+  playerId: string;
+  playerName: string;
+  color: string;
+  fortuneId: string;
+  /** Đã dùng lượt xin lại chưa. */
+  rerolled: boolean;
+};
+
+export type FortuneState = {
+  /** Quẻ nội bộ do nhóm tự thêm. */
+  customs: Fortune[];
+  useCustoms: boolean;
+  draws: FortuneDraw[];
 };

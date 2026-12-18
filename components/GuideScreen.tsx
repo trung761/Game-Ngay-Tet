@@ -28,12 +28,15 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
         <h2 className="mb-2 text-lg font-bold">Bắt đầu nhanh</h2>
         <ol className="list-decimal space-y-1 pl-5 text-[15px]">
           <li>
-            Vào <b>⚙️ Luật</b>: nhập tên trò, thêm người chơi, bấm <b>Lưu thiết lập</b>.
+            Vào <b>🎲 Tính điểm → Luật</b>: nhập tên trò, thêm người chơi, bấm <b>Lưu thiết lập</b>.
           </li>
           <li>
-            Vào <b>🎲 Chơi</b>: mỗi ván bấm tên theo thứ tự về đích, thêm tác động nếu có, bấm <b>Lưu ván</b>.
+            Vào <b>Tính điểm → Chơi</b>: mỗi ván bấm tên theo thứ tự về đích, thêm tác động nếu có, bấm <b>Lưu ván</b>.
           </li>
           <li>App tự cộng dồn điểm, đếm số ván và xếp hạng chung.</li>
+          <li>
+            Chơi thêm: <b>🧧 Lì xì</b> (vòng quay, xé bao, rút thẻ) và <b>🎋 Xin quẻ</b> (lắc ống xăm xin quẻ đầu năm).
+          </li>
         </ol>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button onClick={onGoSetup} className="h-11 rounded-xl bg-white/95 font-semibold text-blue-700 active:bg-white">
@@ -73,7 +76,7 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
         </Example>
       </Section>
 
-      <Section title="2. Thiết lập (màn ⚙️ Luật)">
+      <Section title="2. Thiết lập (Tính điểm → Luật)">
         <ul className="list-disc space-y-1 pl-5">
           <li>
             <b>Tên trò chơi</b> hiện ở tiêu đề: “Trò ABC: đã chơi X ván”.
@@ -99,7 +102,7 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
         </p>
       </Section>
 
-      <Section title="3. Nhập một ván (màn 🎲 Chơi)">
+      <Section title="3. Nhập một ván (Tính điểm → Chơi)">
         <p>
           <b>Bước 1: chọn hạng.</b> Có 2 cách, đổi bằng nút ở góc:
         </p>
@@ -161,7 +164,7 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
         </ul>
       </Section>
 
-      <Section title="6. Lịch sử và sao lưu (màn 📜 Lịch sử)">
+      <Section title="6. Lịch sử và sao lưu (Tính điểm → Lịch sử)">
         <ul className="list-disc space-y-1 pl-5">
           <li>Xem lại các buổi đã lưu: ngày giờ, tên trò, số ván, điểm cuối và hạng của từng người.</li>
           <li>
@@ -178,7 +181,62 @@ export function GuideScreen({ onGoSetup, onGoPlay }: { onGoSetup: () => void; on
         </p>
       </Section>
 
-      <Section title="7. Mẹo dùng trên điện thoại">
+      <Section title="7. 🧧 Vòng Quay Lì Xì">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Dùng chung danh sách người chơi với phần Tính điểm. Đầu màn hình ghi ai đang tới lượt.</li>
+          <li>
+            Bấm <b>QUAY LÌ XÌ</b>: vòng quay chậm dần, kêu tạch tạch rồi dừng. Bao lì xì phóng to ra giữa màn hình.
+          </li>
+          <li>
+            <b>Vuốt bao lên</b> để xé (hoặc chạm dòng chữ bên dưới). Thẻ lật ra, màu theo loại: <Pos>xanh</Pos> thưởng, <Neg>đỏ</Neg> phạt,{" "}
+            <b className="text-blue-700">xanh dương</b> thử thách, <b className="text-purple-700">tím</b> đặc biệt.
+          </li>
+          <li>
+            Bao <b>cực hiếm</b> đổi sang màu vàng kim và lấp lánh vài giây trước khi cho xé. Mỗi thẻ có độ hiếm riêng: ★ thường, ★★
+            hiếm, ★★★ cực hiếm.
+          </li>
+          <li>
+            <b>Bảo vật</b> được cất vào túi để dùng sau: 🛡️ Kim bài miễn phạt, ✨ Bùa nhân đôi (thưởng ×2), 🔄 Chuyển hoạ (đẩy hình phạt
+            sang người khác). Khi bị phạt hoặc được thưởng mà đang giữ bảo vật phù hợp, app sẽ hỏi có muốn dùng không.
+          </li>
+          <li>
+            <b>Thử thách</b> có đồng hồ đếm ngược. Bật “Cả nhóm bấm 👍 / 👎” trong Tuỳ chọn để mọi người cùng chấm; nhiều 👍 hơn (hoặc
+            bằng) là đạt. Không đạt thì nhận hình phạt ghi trên thẻ.
+          </li>
+          <li>
+            Bấm <b>Xem bộ thẻ</b> để xem cả 32 thẻ. <b>Chơi lại từ đầu</b> xoá bảo vật và nhật ký các lượt.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="8. 🎋 Bốc Thăm Đầu Năm">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Chọn người xin quẻ (chưa có người chơi thì app xin cho “Bạn”).</li>
+          <li>
+            Bấm <b>LẮC ỐNG XĂM</b>, hoặc bấm <b>Bật lắc điện thoại thật</b> rồi lắc máy (iPhone sẽ hỏi quyền dùng cảm biến chuyển động).
+            Một que xăm văng ra, rồi tờ quẻ đỏ mở cuộn.
+          </li>
+          <li>
+            Mỗi quẻ có hạng, hai câu lục bát, lời giải, vận tiền / tình / công việc, số, màu, món ăn may mắn và một điều kiêng vui.
+            Không có quẻ xấu.
+          </li>
+          <li>
+            <b>🔊 Đọc to</b>: điện thoại đọc quẻ cho cả nhóm nghe (cần máy có giọng đọc tiếng Việt, thường có sẵn trên iPhone và
+            Android).
+          </li>
+          <li>
+            <b>Không phục, xin lại</b>: mỗi người được xin lại 1 lần. Nhưng cẩn thận, có thể ra quẻ “Trời đã cho mà còn chê”.
+          </li>
+          <li>
+            <b>📸 Ảnh story</b> tạo ảnh quẻ cỡ story để đăng. <b>🖼️ Ảnh ghép cả nhóm</b> ghép quẻ của mọi người để gửi nhóm chat.
+          </li>
+          <li>
+            <b>Quẻ nội bộ</b>: nhóm tự viết thêm quẻ về nhau, bật “Trộn quẻ nội bộ” để chúng nằm chung ống xăm với 60 quẻ có sẵn.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="9. Mẹo dùng trên điện thoại">
         <ul className="list-disc space-y-1 pl-5">
           <li>
             <b>iPhone (Safari)</b>: bấm nút Chia sẻ → <b>Thêm vào MH chính</b>.

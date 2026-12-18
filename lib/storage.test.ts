@@ -20,6 +20,12 @@ describe("migrate", () => {
     expect(v2.players).toHaveLength(2);
     expect("guide" in v2).toBe(false);
   });
+  it("nâng cấp version 2 lên 3: thêm dữ liệu lì xì và xin quẻ", () => {
+    const s = migrate({ version: 2, gameName: "ABC", players: [], rounds: [] });
+    expect(s.version).toBe(3);
+    expect(s.lixi.treasures).toEqual({});
+    expect(s.fortune.draws).toEqual([]);
+  });
   it("giữ nguyên dữ liệu version hiện tại", () => {
     const s = initialState();
     expect(migrate(JSON.parse(JSON.stringify(s)))).toEqual(s);

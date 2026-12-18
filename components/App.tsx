@@ -8,20 +8,32 @@ import { PlayScreen } from "./PlayScreen";
 import { SetupScreen, type SetupData } from "./SetupScreen";
 import { HistoryScreen } from "./HistoryScreen";
 import { GuideScreen } from "./GuideScreen";
+import { LixiScreen } from "./LixiScreen";
+import { FortuneScreen } from "./FortuneScreen";
 
-type Tab = "play" | "setup" | "history" | "guide";
+type Tab = "play" | "setup" | "history" | "lixi" | "fortune" | "guide";
+type Main = "score" | "lixi" | "fortune" | "guide";
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: "play", label: "Chơi", icon: "🎲" },
-  { id: "setup", label: "Luật", icon: "⚙️" },
-  { id: "history", label: "Lịch sử", icon: "📜" },
+const MAIN_TABS: { id: Main; label: string; icon: string }[] = [
+  { id: "score", label: "Tính điểm", icon: "🎲" },
+  { id: "lixi", label: "Lì xì", icon: "🧧" },
+  { id: "fortune", label: "Xin quẻ", icon: "🎋" },
   { id: "guide", label: "Hướng dẫn", icon: "❓" },
 ];
+
+const SCORE_TABS: { id: Tab; label: string }[] = [
+  { id: "play", label: "Chơi" },
+  { id: "setup", label: "Luật" },
+  { id: "history", label: "Lịch sử" },
+];
+
+const mainOf = (t: Tab): Main => (t === "play" || t === "setup" || t === "history" ? "score" : t);
 
 export default function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [tab, setTab] = useState<Tab>("play");
   const [setupKey, setSetupKey] = useState(0);
+  const [lastScoreTab, setLastScoreTab] = useState<Tab>("play");
 
   useEffect(() => {
     const s = loadState();
@@ -38,6 +50,7 @@ export default function App() {
 
   const goTab = (t: Tab) => {
     setTab(t);
+    if (mainOf(t) === "score") setLastScoreTab(t);
     if (t === "setup") setSetupKey((k) => k + 1); // mở lại thì lấy dữ liệu mới nhất
     window.scrollTo({ top: 0 });
   };
@@ -50,8 +63,28 @@ export default function App() {
     <div className="mx-auto flex min-h-dvh max-w-md flex-col">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-slate-100/90 px-4 pb-2 pt-safe backdrop-blur">
         <h1 className="truncate pt-2 text-lg font-bold">
-          Trò {state.gameName}: <span className="text-blue-600">đã chơi {state.rounds.length} ván</span>
+          {mainOf(tab) === "score" && (
+            <>
+              Trò {state.gameName}: <span className="text-blue-600">đã chơi {state.rounds.length} ván</span>
+            </>
+          )}
+          {tab === "lixi" && <span className="text-red-700">🧧 Vòng Quay Lì Xì</span>}
+          {tab === "fortune" && <span className="text-red-700">🎋 Bốc Thăm Đầu Năm</span>}
+          {tab === "guide" && "Hướng dẫn sử dụng"}
         </h1>
+        {mainOf(tab) === "score" && (
+          <div className="mt-2 grid grid-cols-3 rounded-xl bg-slate-200/70 p-0.5">
+            {SCORE_TABS.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => goTab(t.id)}
+                className={`h-9 rounded-lg text-sm font-semibold ${tab === t.id ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <main className="flex-1 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3">
@@ -93,19 +126,21 @@ export default function App() {
             }}
           />
         )}
+        {tab === "lixi" && <LixiScreen state={state} update={update} onGoSetup={() => goTab("setup")} />}
+        {tab === "fortune" && <FortuneScreen state={state} update={update} />}
         {tab === "guide" && <GuideScreen onGoSetup={() => goTab("setup")} onGoPlay={() => goTab("play")} />}
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur">
         <div className="mx-auto grid max-w-md grid-cols-4">
-          {TABS.map((t) => (
+          {MAIN_TABS.map((t) => (
             <button
               key={t.id}
-              onClick={() => goTab(t.id)}
+              onClick={() => goTab(t.id === "score" ? lastScoreTab : t.id)}
               className={`flex h-16 flex-col items-center justify-center gap-0.5 text-sm font-semibold ${
-                tab === t.id ? "text-blue-600" : "text-slate-500"
+                mainOf(tab) === t.id ? "text-blue-600" : "text-slate-500"
               }`}
-              aria-current={tab === t.id ? "page" : undefined}
+              aria-current={mainOf(tab) === t.id ? "page" : undefined}
             >
               <span className="text-xl leading-none">{t.icon}</span>
               {t.label}

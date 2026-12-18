@@ -1,7 +1,10 @@
 # Tính điểm trò chơi
 
-Web app tính điểm cho nhóm bạn chơi game, dùng chủ yếu trên điện thoại.
-Tổng điểm mỗi ván luôn bằng 0: ai được bao nhiêu thì người khác mất đúng bấy nhiêu.
+Web app cho nhóm bạn chơi ngày Tết, dùng chủ yếu trên điện thoại. Gồm 3 phần, chung một danh sách người chơi:
+
+- **🎲 Tính điểm**: trò chơi tổng điểm bằng 0, ai được bao nhiêu thì người khác mất đúng bấy nhiêu.
+- **🧧 Vòng Quay Lì Xì**: quay, xé bao lì xì, rút thẻ thưởng / phạt / thử thách / đặc biệt, giữ bảo vật.
+- **🎋 Bốc Thăm Đầu Năm**: lắc ống xăm xin quẻ đầu năm, đọc to, tạo ảnh story và ảnh ghép cả nhóm.
 
 - Next.js (App Router) + TypeScript + Tailwind CSS
 - Dữ liệu lưu trong `localStorage` của trình duyệt, không cần đăng nhập, không cần backend
@@ -29,6 +32,20 @@ Tổng điểm mỗi ván luôn bằng 0: ai được bao nhiêu thì người k
 - Hướng dẫn có sẵn trong app để ai cầm máy cũng dùng giống nhau: bắt đầu nhanh, cách tính điểm (có ví dụ), thiết lập, nhập ván, bảng tổng, chia sẻ/xoá/buổi mới, lịch sử/sao lưu, mẹo thêm vào màn hình chính.
 - Lần đầu mở app sẽ hiện tab này trước.
 
+**🧧 Vòng Quay Lì Xì** (tab Lì xì)
+- Vòng quay 8 bao chậm dần, kêu tạch tạch (Web Audio, không cần file âm thanh) rồi dừng; bao phóng to ra giữa, vuốt lên để xé; thẻ lật ra với màu theo loại.
+- 32 thẻ trong `lib/lixi.ts`: thưởng, phạt, thử thách, đặc biệt; mỗi thẻ có độ hiếm (thường / hiếm / cực hiếm, trọng số 10 / 4 / 2,5). Bao cực hiếm đổi màu vàng kim, lấp lánh trước khi cho xé.
+- Bảo vật: Kim bài miễn phạt, Bùa nhân đôi, Chuyển hoạ. Bị phạt (kể cả thử thách không đạt) hoặc được thưởng mà đang giữ bảo vật phù hợp thì app hỏi có dùng không. Thẻ đặc biệt còn có Đổi vận, Cướp lộc, Quay thêm lượt, Đảo chiều, Lộc trời cho.
+- Thử thách có đồng hồ đếm ngược; bật thêm được chế độ cả nhóm bấm 👍 / 👎 để chấm.
+
+**🎋 Bốc Thăm Đầu Năm** (tab Xin quẻ)
+- Lắc điện thoại thật (DeviceMotion; iPhone sẽ xin quyền) hoặc bấm nút để lắc ống xăm; que xăm văng ra, tờ quẻ đỏ mở cuộn.
+- 60 quẻ viết trọn trong `lib/fortunes-data.ts`: hạng quẻ, hai câu lục bát, lời giải hài, vận tiền / tình / công việc, số, màu, món ăn may mắn, điều kiêng vui. Không có quẻ xấu.
+- Nút loa đọc to quẻ (Web Speech API, giọng tiếng Việt nếu máy có).
+- Mỗi người xin lại được 1 lần; xin lại có 30% ra quẻ “Trời đã cho mà còn chê”.
+- Ảnh quẻ cỡ story 1080×1920 và ảnh ghép quẻ cả nhóm (vẽ bằng canvas), chia sẻ hoặc tải về.
+- Quẻ nội bộ: nhóm tự viết thêm quẻ về nhau, trộn chung vào ống xăm.
+
 **Lịch sử**
 - Xem các buổi đã lưu: ngày giờ, tên trò, số ván, tổng điểm cuối và hạng của từng người.
 - **Xuất / Nhập JSON** để sao lưu hoặc chuyển sang máy khác.
@@ -37,8 +54,11 @@ Tổng điểm mỗi ván luôn bằng 0: ai được bao nhiêu thì người k
 
 ```
 app/                 layout + trang chính
-components/          App (thanh tab), PlayScreen, SetupScreen, HistoryScreen, GuideScreen, RoundEditor, Modal
+components/          App (thanh tab), màn Tính điểm, LixiScreen/Wheel/Reveal, FortuneScreen, GuideScreen, Modal
 lib/scoring.ts       hàm thuần: bảng điểm mặc định, kiểm tra ván, tính điểm ván, tổng, xếp hạng
+lib/lixi.ts          bộ thẻ lì xì, bốc thẻ theo độ hiếm, bảo vật, lượt chơi
+lib/fortune*.ts      bộ quẻ, bốc quẻ / xin lại, chữ đọc to, vẽ ảnh story và ảnh ghép
+lib/sound.ts         hiệu ứng âm thanh tự tổng hợp
 lib/storage.ts       đọc/ghi localStorage, có trường version và bước migrate
 lib/session.ts       lưu lịch sử, tạo đoạn chữ chia sẻ
 lib/*.test.ts        unit test (Vitest)
@@ -56,7 +76,7 @@ Dữ liệu lưu dưới khoá `tinh-diem-tro-choi` có trường `version`. Khi
 
 File JSON xuất ra cũng đi qua cùng bước migrate khi nhập lại.
 
-Các version hiện có: 1 (bản đầu tiên), 2 (cùng cấu trúc với 1; bản 2 từng có trường `guide`, nay đã bỏ và được lược khi đọc).
+Các version hiện có: 1 (bản đầu tiên), 2 (cùng cấu trúc với 1; bản 2 từng có trường `guide`, nay đã bỏ và được lược khi đọc), 3 (thêm `lixi` và `fortune`).
 
 ## Chạy ở máy
 

@@ -1,9 +1,10 @@
 import { defaultRankPoints } from "./scoring";
-import type { AppState, HistoryEntry, ImpactType, Player, Round } from "./types";
+import type { AppState, FortuneDraw, FortuneState, HistoryEntry, ImpactType, LixiState, Player, Round, Treasures } from "./types";
+import { FORTUNE_RANKS, type Fortune, type FortuneRank } from "./fortune-types";
 import { PLAYER_COLORS } from "./colors";
 
 export const STORAGE_KEY = "tinh-diem-tro-choi";
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 3;
 
 export function initialState(): AppState {
   return {
@@ -17,7 +18,17 @@ export function initialState(): AppState {
     ],
     rounds: [],
     history: [],
+    lixi: initialLixi(),
+    fortune: initialFortune(),
   };
+}
+
+export function initialLixi(): LixiState {
+  return { turn: 0, direction: 1, treasures: {}, voting: false, sound: true, log: [] };
+}
+
+export function initialFortune(): FortuneState {
+  return { customs: [], useCustoms: true, draws: [] };
 }
 
 type AnyObj = Record<string, unknown>;
@@ -35,6 +46,8 @@ const migrations: Record<number, (d: AnyObj) => AnyObj> = {
   0: (d) => ({ ...d, version: 1 }),
   // 1 → 2: không đổi cấu trúc (bản 2 từng có trường `guide`, nay đã bỏ; trường thừa bị lược khi đọc).
   1: (d) => ({ ...d, version: 2 }),
+  // 2 → 3: thêm Vòng Quay Lì Xì và Bốc Thăm Đầu Năm.
+  2: (d) => ({ ...d, version: 3, lixi: initialLixi(), fortune: initialFortune() }),
 };
 
 /** Đọc dữ liệu bất kỳ (localStorage hoặc file JSON), nâng cấp và làm sạch. Ném lỗi nếu không đọc được. */
@@ -118,6 +131,78 @@ function sanitize(d: AnyObj): AppState {
     impactTypes,
     rounds,
     history,
+    lixi: sanitizeLixi(d.lixi),
+    fortune: sanitizeFortune(d.fortune),
+  };
+}
+
+const clampStars = (v: unknown) => Math.min(5, Math.max(1, Math.round(num(v, 4))));
+const vanOf = (v: unknown) => (isObj(v) ? { text: str(v.text), stars: clampStars(v.stars) } : { text: "", stars: 4 });
+
+function sanitizeLixi(v: unknown): LixiState {
+  const base = initialLixi();
+  if (!isObj(v)) return base;
+  const treasures: Record<string, Treasures> = {};
+  if (isObj(v.treasures)) {
+    for (const [pid, t] of Object.entries(v.treasures)) {
+      if (!isObj(t)) continue;
+      treasures[pid] = {
+        kimBai: Math.max(0, Math.floor(num(t.kimBai))),
+        nhanDoi: Math.max(0, Math.floor(num(t.nhanDoi))),
+        chuyenHoa: Math.max(0, Math.floor(num(t.chuyenHoa))),
+      };
+    }
+  }
+  return {
+    turn: Math.max(0, Math.floor(num(v.turn))),
+    direction: v.direction === -1 ? -1 : 1,
+    treasures,
+    voting: v.voting === true,
+    sound: v.sound !== false,
+    log: arr(v.log)
+      .filter(isObj)
+      .map((l, i) => ({ id: str(l.id) || `log-${i}`, at: num(l.at), playerId: str(l.playerId), cardId: str(l.cardId), note: str(l.note) }))
+      .slice(0, 50),
+  };
+}
+
+export function sanitizeFortuneItem(f: AnyObj, i = 0): Fortune {
+  const verse = arr(f.verse).map((x) => str(x));
+  const rank = (FORTUNE_RANKS as readonly string[]).includes(str(f.rank)) ? (str(f.rank) as FortuneRank) : "Trung cát";
+  return {
+    id: str(f.id) || `c-${i}`,
+    rank,
+    title: str(f.title, "Quẻ nội bộ"),
+    verse: [verse[0] ?? "", verse[1] ?? ""],
+    meaning: str(f.meaning),
+    money: vanOf(f.money),
+    love: vanOf(f.love),
+    work: vanOf(f.work),
+    luckyNumber: Math.floor(num(f.luckyNumber, 8)),
+    luckyColor: str(f.luckyColor),
+    luckyFood: str(f.luckyFood),
+    taboo: str(f.taboo),
+  };
+}
+
+function sanitizeFortune(v: unknown): FortuneState {
+  const base = initialFortune();
+  if (!isObj(v)) return base;
+  const draws: FortuneDraw[] = arr(v.draws)
+    .filter(isObj)
+    .map((dr, i) => ({
+      id: str(dr.id) || `draw-${i}`,
+      at: num(dr.at),
+      playerId: str(dr.playerId),
+      playerName: str(dr.playerName),
+      color: str(dr.color, "#475569"),
+      fortuneId: str(dr.fortuneId),
+      rerolled: dr.rerolled === true,
+    }));
+  return {
+    customs: arr(v.customs).filter(isObj).map(sanitizeFortuneItem).slice(0, 200),
+    useCustoms: v.useCustoms !== false,
+    draws,
   };
 }
 
